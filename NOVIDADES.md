@@ -3,6 +3,12 @@
 Cada seção vira o texto da Release no GitHub e aparece no aviso de atualização do app.
 A versão mais nova fica em cima.
 
+## 0.28.0
+- Player de filmes e cursos: a barra de tempo não pula mais enquanto você arrasta, e o vídeo vai para o ponto exato escolhido.
+- Toque duplo: à esquerda volta 10 s, à direita avança 10 s, no meio pausa ou continua.
+- Arrastar o dedo pela tela (para os lados) anda no vídeo com precisão: a largura da tela vale 2 minutos, e o aviso mostra quanto vai andar e para onde.
+- O player segue a trava de rotação do celular.
+
 ## 0.27.0
 - Filmes e cursos com o título da legenda do Telegram: a primeira linha da legenda vira o título (como está, com emojis e marcações como #F001) e o resto vira uma descrição, recolhida ("Descrição ▸"; no player, o botão ⓘ).
 - Sem legenda, o título é o nome do arquivo limpo ("Tau.2018.1080p.WEB-DL.x264" vira "Tau (2018)").

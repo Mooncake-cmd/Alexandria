@@ -82,6 +82,34 @@ object Playlists {
     }
 }
 
+/** Gestos do player (Kotlin puro, coberto por testes). Tempos em milissegundos. */
+object VideoGestures {
+    /** Toque duplo: à esquerda volta 10 s, à direita avança 10 s, no meio pausa ou continua. */
+    const val SKIP_MS = 10_000
+    /** Arrastar o dedo pela largura inteira da tela anda 2 minutos (para ajustes finos). */
+    const val SCRUB_WIDTH_MS = 120_000
+
+    enum class Zone { BACK, MIDDLE, FORWARD }
+
+    fun zone(x: Float, width: Int): Zone = when {
+        width <= 0 -> Zone.MIDDLE
+        x < width / 3f -> Zone.BACK
+        x > width * 2 / 3f -> Zone.FORWARD
+        else -> Zone.MIDDLE
+    }
+
+    /** Para onde vai o arraste: [base] mais a fração da tela percorrida, dentro do vídeo. */
+    fun scrubTarget(base: Int, dx: Float, width: Int, duration: Int): Int {
+        if (width <= 0) return base
+        return (base + dx / width * SCRUB_WIDTH_MS).toInt().coerceIn(0, maxOf(0, duration))
+    }
+
+    fun skipTarget(position: Int, delta: Int, duration: Int): Int = (position + delta).coerceIn(0, maxOf(0, duration))
+
+    /** "+0:35" / "−1:10" para o aviso do arraste. */
+    fun delta(ms: Int): String = (if (ms < 0) "−" else "+") + VideoProgress.clock(kotlin.math.abs(ms) / 1000L)
+}
+
 /** Regras do "continuar assistindo" (as mesmas do site). Tempos em segundos. */
 object VideoProgress {
     /** Assistido: chegou perto do fim (os créditos não contam). */

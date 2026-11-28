@@ -10,7 +10,10 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.util.TypedValue
+import android.view.GestureDetector
 import android.view.Gravity
+import android.view.MotionEvent
+import android.view.ViewConfiguration
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.View
@@ -87,6 +90,8 @@ class VideoActivity : Activity(), SurfaceHolder.Callback {
         if (bold) setTypeface(typeface, android.graphics.Typeface.BOLD)
     }
 
+    // O toque na tela tem gestos próprios (toque duplo e arraste); o clique de acessibilidade é tratado à parte.
+    @android.annotation.SuppressLint("ClickableViewAccessibility")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -101,7 +106,15 @@ class VideoActivity : Activity(), SurfaceHolder.Callback {
         surface = SurfaceView(this)
         root.addView(surface, FrameLayout.LayoutParams(-1, -1, Gravity.CENTER))
         surface.holder.addCallback(this)
-        root.setOnClickListener { showControls(controls.visibility != View.VISIBLE) }
+        // Toque: mostra/esconde os controles; toque duplo: volta/avança 10 s ou pausa; arrastar: anda no vídeo.
+        root.setOnTouchListener { view, event ->
+            handleTouch(view, event).also { if (event.actionMasked == MotionEvent.ACTION_UP && !scrubbing) view.performClick() }
+        }
+        // Para leitores de tela, tocar na tela mostra/esconde os controles (que têm os mesmos comandos).
+        root.setOnClickListener {
+            val a11y = getSystemService(ACCESSIBILITY_SERVICE) as? android.view.accessibility.AccessibilityManager
+            if (a11y?.isTouchExplorationEnabled == true) showControls(controls.visibility != View.VISIBLE)
+        }
 
         spinner = ProgressBar(this)
         root.addView(spinner, FrameLayout.LayoutParams(dp(48), dp(48), Gravity.CENTER))
@@ -111,6 +124,17 @@ class VideoActivity : Activity(), SurfaceHolder.Callback {
             visibility = View.GONE
         }
         root.addView(message, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER))
+        // Aviso no meio da tela: "⏪ 10 s", "+0:35 / 34:10" etc.
+        hint = text(22f, bold = true).apply {
+            gravity = Gravity.CENTER
+            setPadding(dp(20), dp(12), dp(20), dp(12))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(14).toFloat()
+                setColor(Color.argb(170, 0, 0, 0))
+            }
+            visibility = View.GONE
+        }
+        root.addView(hint, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
 
         top = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -182,10 +206,14 @@ class VideoActivity : Activity(), SurfaceHolder.Callback {
                 override fun onProgressChanged(bar: SeekBar, value: Int, fromUser: Boolean) {
                     if (fromUser) elapsed.text = VideoProgress.clock(value / 1000L)
                 }
-                override fun onStartTrackingTouch(bar: SeekBar) = main.removeCallbacks(hideControls)
+                override fun onStartTrackingTouch(bar: SeekBar) {
+                    // Enquanto o dedo está na barra, o tempo do vídeo não mexe nela (antes ela pulava de volta).
+                    draggingBar = true
+                    main.removeCallbacks(hideControls)
+                }
                 override fun onStopTrackingTouch(bar: SeekBar) {
-                    player?.takeIf { prepared }?.seekTo(bar.progress)
-                    spinner.visibility = View.VISIBLE
+                    draggingBar = false
+                    seekTo(bar.progress)
                     scheduleHide()
                 }
             })
@@ -203,7 +231,7 @@ class VideoActivity : Activity(), SurfaceHolder.Callback {
             }
             visibility = View.GONE
             setOnClickListener {
-                player?.takeIf { prepared }?.seekTo(0)
+                seekTo(0)
                 visibility = View.GONE
             }
         }
@@ -283,7 +311,10 @@ class VideoActivity : Activity(), SurfaceHolder.Callback {
             scheduleHide()
             maybeResume()
         }
-        mp.setOnSeekCompleteListener { spinner.visibility = View.GONE }
+        mp.setOnSeekCompleteListener {
+            pendingSeek = -1
+            spinner.visibility = View.GONE
+        }
         mp.setOnInfoListener { _, what, _ ->
             when (what) {
                 MediaPlayer.MEDIA_INFO_BUFFERING_START -> spinner.visibility = View.VISIBLE
@@ -323,7 +354,7 @@ class VideoActivity : Activity(), SurfaceHolder.Callback {
         val at = VideoProgress.resumeAt(resumeSeconds, mp.duration / 1000L)
         resumeSeconds = -2L
         if (at <= 0) return
-        mp.seekTo((at * 1000).toInt())
+        seekTo((at * 1000).toInt())
         lastSaved = at
         snack.text = "Continuando de ${VideoProgress.clock(at)}  ·  VOLTAR AO INÍCIO"
         snack.visibility = View.VISIBLE
@@ -378,8 +409,107 @@ class VideoActivity : Activity(), SurfaceHolder.Callback {
         scheduleHide()
     }
 
+    /** Barra sendo arrastada, salto ainda não concluído ou arraste na tela: a barra mostra o destino. */
+    private var draggingBar = false
+    private var pendingSeek = -1
+    private var scrubbing = false
+    private var touchX = 0f
+    private var touchY = 0f
+    private var scrubBase = 0
+    private var scrubTarget = 0
+    private lateinit var hint: TextView
+    private val hideHint = Runnable { hint.visibility = View.GONE }
+
+    private val gestures by lazy {
+        GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
+            override fun onDown(e: MotionEvent) = true
+            override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
+                showControls(controls.visibility != View.VISIBLE)
+                return true
+            }
+            override fun onDoubleTap(e: MotionEvent): Boolean {
+                val width = (surface.parent as View).width
+                when (VideoGestures.zone(e.x, width)) {
+                    VideoGestures.Zone.BACK -> skip(-VideoGestures.SKIP_MS)
+                    VideoGestures.Zone.FORWARD -> skip(VideoGestures.SKIP_MS)
+                    VideoGestures.Zone.MIDDLE -> {
+                        togglePlay()
+                        showHint(if (player?.isPlaying == true) "▶" else "❚❚")
+                    }
+                }
+                return true
+            }
+        })
+    }
+
+    private fun handleTouch(view: View, event: MotionEvent): Boolean {
+        val mp = player?.takeIf { prepared }
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                touchX = event.x
+                touchY = event.y
+                scrubbing = false
+                scrubBase = mp?.currentPosition ?: 0
+            }
+            MotionEvent.ACTION_MOVE -> if (mp != null) {
+                val dx = event.x - touchX
+                val dy = event.y - touchY
+                val slop = ViewConfiguration.get(this).scaledTouchSlop * 2
+                if (!scrubbing && kotlin.math.abs(dx) > slop && kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.5f) {
+                    scrubbing = true
+                    // O arraste não é toque: o detector de toques esquece este gesto.
+                    gestures.onTouchEvent(MotionEvent.obtain(event).apply { action = MotionEvent.ACTION_CANCEL })
+                    main.removeCallbacks(hideControls)
+                    showControls(true)
+                    main.removeCallbacks(hideControls)
+                }
+                if (scrubbing) {
+                    scrubTarget = VideoGestures.scrubTarget(scrubBase, dx, view.width, mp.duration)
+                    seek.progress = scrubTarget
+                    elapsed.text = VideoProgress.clock(scrubTarget / 1000L)
+                    showHint("${VideoGestures.delta(scrubTarget - scrubBase)}\n${VideoProgress.clock(scrubTarget / 1000L)}", keep = true)
+                    return true
+                }
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> if (scrubbing) {
+                scrubbing = false
+                if (event.actionMasked == MotionEvent.ACTION_UP) seekTo(scrubTarget)
+                main.postDelayed(hideHint, 700)
+                scheduleHide()
+                return true
+            }
+        }
+        return if (scrubbing) true else gestures.onTouchEvent(event)
+    }
+
+    /** Volta ou avança [delta] ms (toque duplo nas laterais). */
+    private fun skip(delta: Int) {
+        val mp = player?.takeIf { prepared } ?: return
+        val from = if (pendingSeek >= 0) pendingSeek else mp.currentPosition
+        seekTo(VideoGestures.skipTarget(from, delta, mp.duration))
+        showHint(if (delta < 0) "⏪  10 s" else "10 s  ⏩")
+    }
+
+    /** Pula para [ms] com precisão (no ponto exato, não no quadro-chave anterior). */
+    private fun seekTo(ms: Int) {
+        val mp = player?.takeIf { prepared } ?: return
+        pendingSeek = ms
+        seek.progress = ms
+        elapsed.text = VideoProgress.clock(ms / 1000L)
+        spinner.visibility = View.VISIBLE
+        if (android.os.Build.VERSION.SDK_INT >= 26) mp.seekTo(ms.toLong(), MediaPlayer.SEEK_CLOSEST) else mp.seekTo(ms)
+    }
+
+    private fun showHint(text: String, keep: Boolean = false) {
+        hint.text = text
+        hint.visibility = View.VISIBLE
+        main.removeCallbacks(hideHint)
+        if (!keep) main.postDelayed(hideHint, 700)
+    }
+
     private fun updateTime() {
         val mp = player?.takeIf { prepared } ?: return
+        if (draggingBar || scrubbing || pendingSeek >= 0) return
         seek.progress = mp.currentPosition
         elapsed.text = VideoProgress.clock(mp.currentPosition / 1000L)
     }

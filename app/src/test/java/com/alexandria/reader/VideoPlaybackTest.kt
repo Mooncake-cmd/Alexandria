@@ -102,4 +102,22 @@ class VideoPlaybackTest {
         // Sem código em todas: vale o número no título, depois a ordem de envio.
         assertEquals(listOf(2, 1), Playlists.lessonOrder(listOf(c(1, "Aula 10", 1), c(2, "Aula 2", 2))).map { it.messageId })
     }
+
+    @Test
+    fun playerGestures() {
+        // Toque duplo: terço esquerdo volta, direito avança, meio pausa.
+        assertEquals(VideoGestures.Zone.BACK, VideoGestures.zone(100f, 1080))
+        assertEquals(VideoGestures.Zone.MIDDLE, VideoGestures.zone(540f, 1080))
+        assertEquals(VideoGestures.Zone.FORWARD, VideoGestures.zone(1000f, 1080))
+        assertEquals(0, VideoGestures.skipTarget(4_000, -10_000, 60_000))
+        assertEquals(60_000, VideoGestures.skipTarget(55_000, 10_000, 60_000))
+        assertEquals(30_000, VideoGestures.skipTarget(20_000, 10_000, 60_000))
+        // Arrastar meia tela anda 1 minuto; um dedo de 9 px numa tela de 1080, 1 segundo.
+        assertEquals(2_000_000 + 60_000, VideoGestures.scrubTarget(2_000_000, 540f, 1080, 5_000_000))
+        assertEquals(2_000_000 - 1_000, VideoGestures.scrubTarget(2_000_000, -9f, 1080, 5_000_000))
+        assertEquals(0, VideoGestures.scrubTarget(10_000, -1080f, 1080, 5_000_000))
+        assertEquals(5_000_000, VideoGestures.scrubTarget(4_990_000, 1080f, 1080, 5_000_000))
+        assertEquals("+0:35", VideoGestures.delta(35_000))
+        assertEquals("−1:10", VideoGestures.delta(-70_000))
+    }
 }

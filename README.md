@@ -1,6 +1,6 @@
 # Alexandria — projeto Android
 
-**Versão:** 0.27.0  
+**Versão:** 0.28.0  
 **Pacote:** `com.alexandria.reader`  
 **Plataforma:** Android 6.0 ou superior (API 23+)  
 **Idioma da interface:** Português (Brasil)
@@ -204,6 +204,10 @@ Em todos os formatos:
   (`web/public/stream-sw.js`) atende os pedidos de trechos do `<video>` e a página busca os pedaços no Telegram.
   Formatos: o celular toca o que o Android do aparelho toca (MP4 e, em geral, MKV); o navegador toca bem MP4 H.264/AAC,
   e MKV com áudio AC3/DTS ou vídeo HEVC costuma falhar no computador.
+- **Gestos do player no app** (0.28): toque mostra/esconde os controles; toque duplo no terço esquerdo volta 10 s, no
+  direito avança 10 s, no meio pausa; arrastar para os lados anda no vídeo (a largura da tela vale 2 minutos), com aviso
+  "+0:35 / 34:10". Enquanto a barra é arrastada (ou um salto não terminou), o tempo do vídeo não mexe nela; os saltos
+  vão ao ponto exato (`SEEK_CLOSEST`, Android 8+). Regras em `VideoGestures` (testadas).
 - **Continuar assistindo**: a posição de cada vídeo vai para o arquivo de posições do grupo da aba (o mesmo dos
   livros), a cada 15 s tocando, ao pausar, ao sair e no fim. A lista mostra "Continuar assistindo", "Parou em…" e
   "✓ Assistido" (perto do fim, sem contar os créditos).
