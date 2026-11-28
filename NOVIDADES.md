@@ -3,6 +3,11 @@
 Cada seção vira o texto da Release no GitHub e aparece no aviso de atualização do app.
 A versão mais nova fica em cima.
 
+## 0.27.0
+- Filmes e cursos com o título da legenda do Telegram: a primeira linha da legenda vira o título (como está, com emojis e marcações como #F001) e o resto vira uma descrição, recolhida ("Descrição ▸"; no player, o botão ⓘ).
+- Sem legenda, o título é o nome do arquivo limpo ("Tau.2018.1080p.WEB-DL.x264" vira "Tau (2018)").
+- Nos cursos, se todas as aulas têm código no começo do título (#F001, #F002…), a ordem segue o código.
+
 ## 0.26.0
 - Abas e organização iguais em todos os aparelhos (com a mesma conta do Telegram): criar, renomear e apagar abas, o grupo de cada aba, prateleiras, Estante e a aba de cada livro passam de um aparelho para o outro em segundos, com o Alexandria aberto nos dois (ou ao abrir).
 - Remover um livro tira ele dos outros aparelhos também (o arquivo continua na nuvem, se estiver lá, para baixar de novo).

@@ -473,4 +473,14 @@ class TelegramCloudTest {
         assertEquals(again, engine.configWrites)
         db.close()
     }
+
+    @Test
+    fun videoTitleAndDescriptionComeFromTheEngine() {
+        val parsed = CloudVideo.from(JSONObject().put("messageId", 7).put("name", "Tau.2018.mkv").put("keyName", "Tau.2018.mkv").put("title", "🟢 Tau").put("description", "Sinopse"))
+        assertEquals("🟢 Tau", parsed.title)
+        assertEquals("Sinopse", parsed.description)
+        assertEquals("Tau.2018.mkv", parsed.keyName)
+        // Motor antigo (sem título): vale o nome.
+        assertEquals("x.mp4", CloudVideo.from(JSONObject().put("messageId", 1).put("name", "x.mp4")).title)
+    }
 }

@@ -6,7 +6,7 @@ import { formatDuration, type CloudVideo } from '../cloud/telegramCloud'
 import { groupOptions, tabOptions } from './tabActions'
 import { bookKey, type SyncEntry } from '../storage/sync'
 import { clock, resumeAt, watched } from '../core/videoProgress'
-import { courseProgress, playlists, type Topic } from '../core/playlists'
+import { courseProgress, playlists, videoTitle, type Topic } from '../core/playlists'
 import { confirmDialog, menuDialog, promptDialog, toast } from '../ui/dialogs'
 
 const size = (bytes: number) => (bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1).replace('.', ',')} GB` : `${Math.max(1, Math.round(bytes / 1e6))} MB`)
@@ -107,10 +107,16 @@ export function VideoTab({ tab }: { tab: AppTab }) {
     return (
       <li key={v.messageId}>
         <a class="video-row" href={`#/video/${tab.id}/${v.messageId}`}>
-          <span class="name">{s.done ? '✓' : '▶'} {number !== undefined ? `${number}. ` : ''}{v.name.replace(/\.[^.]+$/, '')}</span>
+          <span class="name">{s.done ? '✓' : '▶'} {number !== undefined ? `${number}. ` : ''}{videoTitle(v)}</span>
           <span class="muted small">{[s.label, formatDuration(v.duration), size(v.size), v.sender].filter(Boolean).join(' · ')}</span>
           {s.fraction > 0 && s.fraction < 1 && <span class="video-bar"><span style={{ width: `${Math.round(s.fraction * 100)}%` }} /></span>}
         </a>
+        {v.description && (
+          <details class="video-desc">
+            <summary>Descrição</summary>
+            <p>{v.description}</p>
+          </details>
+        )}
       </li>
     )
   }

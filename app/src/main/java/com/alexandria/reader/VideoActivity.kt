@@ -57,12 +57,13 @@ class VideoActivity : Activity(), SurfaceHolder.Callback {
     /** Aulas da playlist (em ordem) e a posição desta. */
     private val listIds: IntArray by lazy { intent.getIntArrayExtra(EXTRA_LIST_IDS) ?: IntArray(0) }
     private val listNames: Array<String> by lazy { intent.getStringArrayExtra(EXTRA_LIST_NAMES) ?: emptyArray() }
+    private val listDescs: Array<String> by lazy { intent.getStringArrayExtra(EXTRA_LIST_DESCS) ?: emptyArray() }
     private val index: Int get() = listIds.indexOf(messageId)
     private val nextTick = object : Runnable {
         override fun run() {
             if (countdown < 0) return
             if (countdown == 0) return openNext()
-            nextText.text = "Próxima aula em $countdown s\n${listNames.getOrNull(index + 1)?.substringBeforeLast('.') ?: ""}"
+            nextText.text = "Próxima aula em $countdown s\n${listNames.getOrNull(index + 1) ?: ""}"
             countdown--
             main.postDelayed(this, 1000)
         }
@@ -126,7 +127,7 @@ class VideoActivity : Activity(), SurfaceHolder.Callback {
             setOnClickListener { finish() }
         })
         title = text(16f, bold = true).apply {
-            text = intent.getStringExtra(EXTRA_NAME)?.substringBeforeLast('.') ?: "Vídeo"
+            text = intent.getStringExtra(EXTRA_NAME) ?: "Vídeo"
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
         }
@@ -140,6 +141,16 @@ class VideoActivity : Activity(), SurfaceHolder.Callback {
             addView(title)
             addView(subtitle)
         }, LinearLayout.LayoutParams(0, -2, 1f))
+        // Descrição (o resto da legenda do Telegram), aberta pelo ⓘ.
+        val description = intent.getStringExtra(EXTRA_DESC).orEmpty()
+        if (description.isNotBlank()) top.addView(text(20f, Color.rgb(217, 173, 102), true).apply {
+            text = "ⓘ"
+            gravity = Gravity.CENTER
+            minWidth = dp(48)
+            minHeight = dp(48)
+            contentDescription = "Descrição"
+            setOnClickListener { showDescription(description) }
+        })
         if (index >= 0 && index + 1 < listIds.size) top.addView(text(14f, Color.rgb(217, 173, 102), true).apply {
             text = "Próxima ›"
             gravity = Gravity.CENTER
@@ -242,7 +253,6 @@ class VideoActivity : Activity(), SurfaceHolder.Callback {
             if (closed) return@videoOpen
             result.onSuccess { opened ->
                 info = opened
-                title.text = opened.name.substringBeforeLast('.')
                 // Onde parou (no grupo da aba); o player espera essa resposta só um pouco.
                 TelegramCloud.pullPosition(this, group, SyncData.key(opened.keyName, opened.size)) { entry ->
                     if (closed) return@pullPosition
@@ -336,12 +346,20 @@ class VideoActivity : Activity(), SurfaceHolder.Callback {
         player?.takeIf { prepared }?.let { fitSurface(it.videoWidth, it.videoHeight) }
     }
 
+    private fun showDescription(description: String) {
+        android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle(title.text)
+            .setMessage(description)
+            .setPositiveButton("Fechar", null)
+            .show()
+    }
+
     private fun openNext() {
         val i = index
         if (i < 0 || i + 1 >= listIds.size) return
         countdown = -1
         save(true)
-        startActivity(intent(this, tabId, listIds[i + 1], listNames[i + 1], listIds, listNames, intent.getStringExtra(EXTRA_COURSE), intent.getBooleanExtra(EXTRA_AUTO, false)))
+        startActivity(intent(this, tabId, listIds[i + 1], listNames[i + 1], listDescs.getOrNull(i + 1).orEmpty(), listIds, listNames, listDescs, intent.getStringExtra(EXTRA_COURSE), intent.getBooleanExtra(EXTRA_AUTO, false)))
         finish()
     }
 
@@ -438,11 +456,17 @@ class VideoActivity : Activity(), SurfaceHolder.Callback {
 
         /** [playlist]: as aulas em ordem (vazia fora de cursos e coleções); [auto]: a próxima começa sozinha. */
         fun open(context: Context, tab: String, video: CloudVideo, playlist: List<CloudVideo> = emptyList(), course: String? = null, auto: Boolean = false) {
-            context.startActivity(intent(context, tab, video.messageId, video.name, playlist.map { it.messageId }.toIntArray(), playlist.map { it.name }.toTypedArray(), course, auto))
+            context.startActivity(intent(
+                context, tab, video.messageId, video.title, video.description,
+                playlist.map { it.messageId }.toIntArray(), playlist.map { it.title }.toTypedArray(), playlist.map { it.description }.toTypedArray(), course, auto
+            ))
         }
 
-        fun intent(context: Context, tab: String, messageId: Int, name: String, ids: IntArray, names: Array<String>, course: String?, auto: Boolean): Intent =
-            Intent(context, VideoActivity::class.java).putExtra(EXTRA_TAB, tab).putExtra(EXTRA_MESSAGE, messageId).putExtra(EXTRA_NAME, name)
-                .putExtra(EXTRA_LIST_IDS, ids).putExtra(EXTRA_LIST_NAMES, names).putExtra(EXTRA_COURSE, course).putExtra(EXTRA_AUTO, auto)
+        const val EXTRA_DESC = "description"
+        const val EXTRA_LIST_DESCS = "list_descriptions"
+
+        fun intent(context: Context, tab: String, messageId: Int, title: String, description: String, ids: IntArray, titles: Array<String>, descs: Array<String>, course: String?, auto: Boolean): Intent =
+            Intent(context, VideoActivity::class.java).putExtra(EXTRA_TAB, tab).putExtra(EXTRA_MESSAGE, messageId).putExtra(EXTRA_NAME, title).putExtra(EXTRA_DESC, description)
+                .putExtra(EXTRA_LIST_IDS, ids).putExtra(EXTRA_LIST_NAMES, titles).putExtra(EXTRA_LIST_DESCS, descs).putExtra(EXTRA_COURSE, course).putExtra(EXTRA_AUTO, auto)
     }
 }

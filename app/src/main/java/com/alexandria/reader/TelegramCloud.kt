@@ -57,12 +57,17 @@ data class CloudVideo(
     val sender: String,
     val topic: Int,
     /** Nome que identifica o vídeo no arquivo de posições (o do arquivo, ou o número da mensagem). */
-    val keyName: String = name
+    val keyName: String = name,
+    /** Título mostrado: a primeira linha da legenda, como está; sem legenda, o nome do arquivo limpo. */
+    val title: String = name,
+    /** O resto da legenda (mostrado recolhido). */
+    val description: String = ""
 ) {
     companion object {
         fun from(o: JSONObject) = CloudVideo(
             o.getInt("messageId"), o.optString("name"), o.optLong("size"), o.optDouble("duration", 0.0).toInt(), o.optString("mime"),
-            o.optLong("date"), o.optString("sender"), o.optInt("topic"), o.optString("keyName").ifEmpty { o.optString("name") }
+            o.optLong("date"), o.optString("sender"), o.optInt("topic"), o.optString("keyName").ifEmpty { o.optString("name") },
+            o.optString("title").ifEmpty { o.optString("name") }, o.optString("description")
         )
 
         fun duration(seconds: Int): String {

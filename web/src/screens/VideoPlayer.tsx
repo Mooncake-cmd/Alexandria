@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { cachedTopics, cachedVideos, openVideo, pushVideoPosition, videoPositions } from '../cloud/cloud'
-import { lessonOrder, nextInPlaylist, GENERAL_TOPIC } from '../core/playlists'
+import { lessonOrder, nextInPlaylist, videoTitle, GENERAL_TOPIC } from '../core/playlists'
+import { cleanFileName } from '../core/videoTitles'
 import { tabById } from '../storage/tabs'
 import type { CloudVideo } from '../cloud/telegramCloud'
 import { closeStream, streamingReady, streamUrl } from '../cloud/streamHost'
@@ -21,6 +22,8 @@ export function VideoPlayer({ tabId, messageId }: { tabId: string; messageId: nu
   /** Curso deste vídeo (as aulas em ordem) e a contagem para a próxima aula. */
   const [course, setCourse] = useState<{ title: string; list: CloudVideo[]; auto: boolean } | null>(null)
   const [countdown, setCountdown] = useState<{ next: CloudVideo; seconds: number } | null>(null)
+  /** Este vídeo na lista da aba (título e descrição pela legenda do Telegram). */
+  const info = cachedVideos(tabId)?.find((v) => v.messageId === messageId) ?? null
   const video = useRef<HTMLVideoElement>(null)
   const saved = useRef({ last: -1, resumed: false })
 
@@ -115,7 +118,7 @@ export function VideoPlayer({ tabId, messageId }: { tabId: string; messageId: nu
       <div class="video-top">
         <button type="button" class="secondary" onClick={() => history.length > 1 ? history.back() : (location.hash = `#/aba/${tabId}`)}>← Voltar</button>
         <div class="video-titles">
-          <h2>{source ? source.name.replace(/\.[^.]+$/, '') : 'Vídeo'}</h2>
+          <h2>{info ? videoTitle(info) : source ? cleanFileName(source.name) || source.name : 'Vídeo'}</h2>
           {course && (
             <p class="muted small">
               {course.title} · aula {course.list.findIndex((v) => v.messageId === messageId) + 1} de {course.list.length}
@@ -151,7 +154,7 @@ export function VideoPlayer({ tabId, messageId }: { tabId: string; messageId: nu
           {countdown && (
             <div class="next-overlay" role="status">
               <p>Próxima aula em {countdown.seconds} s</p>
-              <strong>{countdown.next.name.replace(/\.[^.]+$/, '')}</strong>
+              <strong>{videoTitle(countdown.next)}</strong>
               <div class="button-row">
                 <a class="primary" href={`#/video/${tabId}/${countdown.next.messageId}`}>Assistir agora</a>
                 <button type="button" class="secondary" onClick={() => setCountdown(null)}>Cancelar</button>
@@ -170,6 +173,12 @@ export function VideoPlayer({ tabId, messageId }: { tabId: string; messageId: nu
         </div>
       )}
       {source && video.current && watched(video.current.currentTime, video.current.duration) && <p class="muted small">✓ Assistido</p>}
+      {info?.description && (
+        <details class="video-desc player-desc">
+          <summary>Descrição</summary>
+          <p>{info.description}</p>
+        </details>
+      )}
     </div>
   )
 }

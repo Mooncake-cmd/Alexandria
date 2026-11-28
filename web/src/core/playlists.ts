@@ -4,6 +4,10 @@
  */
 import type { CloudVideo } from '../cloud/telegramCloud'
 import { watched } from './videoProgress'
+import { lessonCode } from './videoTitles'
+
+/** O que aparece como nome do vídeo. */
+export const videoTitle = (v: CloudVideo) => v.title || v.name
 
 export interface Topic {
   id: number
@@ -22,13 +26,24 @@ export const GENERAL_TOPIC = 1
 const hasNumber = (name: string) => /\d/.test(name.replace(/\.[a-z0-9]{2,4}$/i, ''))
 
 /**
- * Ordem das aulas: se todos os nomes têm número ("Aula 01", "02 - Introdução"), pela ordem dos números
- * (2 antes de 10); senão, pela ordem de envio (o mais antigo primeiro).
+ * Ordem das aulas: se todas têm código no começo do título (#F001), pelo código; se todos os títulos
+ * têm número ("Aula 01", "02 - Introdução"), pela ordem dos números (2 antes de 10); senão, pela
+ * ordem de envio (o mais antigo primeiro).
  */
 export function lessonOrder(videos: CloudVideo[]): CloudVideo[] {
-  const byName = videos.length > 0 && videos.every((v) => hasNumber(v.name))
+  // Todas com código no começo do título ("#F001", "#F002"): a ordem dos códigos.
+  const codes = videos.map((v) => lessonCode(videoTitle(v)))
+  if (videos.length > 0 && codes.every(Boolean)) {
+    const code = new Map(videos.map((v, i) => [v.messageId, codes[i]!]))
+    return [...videos].sort((a, b) => {
+      const x = code.get(a.messageId)!
+      const y = code.get(b.messageId)!
+      return x.prefix.localeCompare(y.prefix) || x.number - y.number || a.date - b.date
+    })
+  }
+  const byName = videos.length > 0 && videos.every((v) => hasNumber(videoTitle(v)))
   return [...videos].sort((a, b) =>
-    byName ? a.name.localeCompare(b.name, 'pt-BR', { numeric: true, sensitivity: 'base' }) || a.date - b.date : a.date - b.date || a.messageId - b.messageId
+    byName ? videoTitle(a).localeCompare(videoTitle(b), 'pt-BR', { numeric: true, sensitivity: 'base' }) || a.date - b.date : a.date - b.date || a.messageId - b.messageId
   )
 }
 

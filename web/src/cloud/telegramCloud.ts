@@ -16,6 +16,7 @@
  */
 import { bookKey, mergeSync, parseSync, serializeSync, type SyncEntry } from '../storage/sync'
 import { detectFormat } from '../core/formats'
+import { captionDescription, captionTitle, cleanFileName } from '../core/videoTitles'
 import { CONFIG_FILE, CONFIG_TAG, emptyDoc, mergeDocs, parseDoc, serializeDoc, type SyncDoc } from '../core/librarySync'
 
 export const BOOK_TAG = '#alexandria_livro'
@@ -233,7 +234,12 @@ export function isTelegramUrl(url: string): boolean {
 
 export interface CloudVideo {
   messageId: number
+  /** Nome do arquivo (ou, sem arquivo com nome, a primeira linha da legenda). */
   name: string
+  /** Título mostrado: a primeira linha da legenda, como está; sem legenda, o nome do arquivo limpo. */
+  title?: string
+  /** O resto da legenda (mostrado recolhido). */
+  description?: string
   /** Nome que identifica o vídeo no arquivo de posições (o do arquivo, ou o número da mensagem). */
   keyName: string
   size: number
@@ -260,6 +266,8 @@ export async function listVideos(api: TgApi): Promise<CloudVideo[]> {
     messageId: m.id,
     name: m.fileName || m.caption.split('\n')[0]?.trim() || `Vídeo ${m.id}`,
     keyName: videoKeyName(m.fileName, m.id),
+    title: captionTitle(m.caption) || cleanFileName(m.fileName) || `Vídeo ${m.id}`,
+    description: captionDescription(m.caption),
     size: m.size ?? 0,
     duration: m.duration ?? 0,
     mime: m.mime ?? '',

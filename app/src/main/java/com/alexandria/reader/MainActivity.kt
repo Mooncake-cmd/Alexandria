@@ -1895,6 +1895,8 @@ class MainActivity : Activity() {
     /** Tópicos do grupo da aba (cursos ou coleções) e o aberto na tela. */
     private var videoTopics = TelegramCloud.Topics(false, emptyList())
     private var openTopic = -1
+    /** Vídeos com a descrição aberta na lista. */
+    private val openDescriptions = mutableSetOf<Int>()
 
     /** Nesta etapa só a lista dos vídeos do grupo; o player e as playlists por tópicos vêm depois. */
     private fun showVideoTab(tab: AppTab) {
@@ -2171,7 +2173,7 @@ class MainActivity : Activity() {
             addView(LinearLayout(this@MainActivity).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                addView(label("${if (done) "✓" else "▶"}  ${number?.let { "$it. " } ?: ""}${v.name.substringBeforeLast('.')}", 14f, ink, true).apply {
+                addView(label("${if (done) "✓" else "▶"}  ${number?.let { "$it. " } ?: ""}${v.title}", 14f, ink, true).apply {
                     maxLines = 2
                     ellipsize = TextUtils.TruncateAt.END
                 }, LinearLayout.LayoutParams(0, -2, 1f))
@@ -2185,6 +2187,24 @@ class MainActivity : Activity() {
                 max = 1000
                 progress = (fraction * 1000).toInt()
             }, LinearLayout.LayoutParams(-1, dp(6)).apply { topMargin = dp(6) })
+            // Descrição (o resto da legenda do Telegram), recolhida: toque em "Descrição" para abrir.
+            if (v.description.isNotBlank()) {
+                val open = v.messageId in openDescriptions
+                val text = label(v.description, 13f, ink).apply {
+                    visibility = if (open) View.VISIBLE else View.GONE
+                    setPadding(0, dp(4), 0, 0)
+                }
+                addView(label(if (open) "Descrição ▾" else "Descrição ▸", 13f, gold, true).apply {
+                    minHeight = dp(40)
+                    gravity = Gravity.CENTER_VERTICAL
+                    setOnClickListener {
+                        val nowOpen = openDescriptions.add(v.messageId) || run { openDescriptions.remove(v.messageId); false }
+                        this.text = if (nowOpen) "Descrição ▾" else "Descrição ▸"
+                        text.visibility = if (nowOpen) View.VISIBLE else View.GONE
+                    }
+                })
+                addView(text)
+            }
         }, LinearLayout.LayoutParams(-1, -2).apply {
             bottomMargin = dp(8)
             if (indent) marginStart = dp(16)

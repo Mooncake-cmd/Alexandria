@@ -91,4 +91,15 @@ class VideoPlaybackTest {
         assertEquals(Playlists.Progress(1, 3, course[1], true), Playlists.progress(course) { stopped[it.messageId] })
         assertEquals(Playlists.Progress(0, 3, course[0], false), Playlists.progress(course) { null })
     }
+
+    @Test
+    fun captionTitlesAndLessonCodes() {
+        fun c(id: Int, title: String, date: Long, desc: String = "") = CloudVideo(id, "arquivo$id.mp4", 10, 600, "video/mp4", date, "", 5, "arquivo$id.mp4", title, desc)
+        assertEquals(Pair("F", 12), Playlists.lessonCode("#F012 Aula"))
+        assertEquals(null, Playlists.lessonCode("Aula 12"))
+        val course = Playlists.lessonOrder(listOf(c(3, "#F010 Encerramento", 1), c(1, "#F002 1. SAIBA COMO FUNCIONA", 3, "- MENTORIAS"), c(2, "#F001 AULA INAUGURAL", 2)))
+        assertEquals(listOf("#F001 AULA INAUGURAL", "#F002 1. SAIBA COMO FUNCIONA", "#F010 Encerramento"), course.map { it.title })
+        // Sem código em todas: vale o número no título, depois a ordem de envio.
+        assertEquals(listOf(2, 1), Playlists.lessonOrder(listOf(c(1, "Aula 10", 1), c(2, "Aula 2", 2))).map { it.messageId })
+    }
 }

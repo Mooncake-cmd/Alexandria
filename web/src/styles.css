@@ -485,3 +485,9 @@ kbd { font-family: inherit; font-size: 12px; background: var(--paper, #f5f2eb); 
 a.primary { background: var(--ink); color: #fff; font-size: 14px; font-weight: 600; }
 .video-page a.primary { background: #d9ad66; color: #111; }
 .course-head .card-more { position: static; flex: none; }
+.video-desc { padding: 0 14px 10px; }
+.video-desc summary { cursor: pointer; color: var(--gold-text); font-size: 13px; font-weight: 600; min-height: 32px; display: list-item; }
+.video-desc p { white-space: pre-line; font-size: 14px; line-height: 1.5; margin: 6px 0 0; }
+.player-desc { max-width: 900px; padding: 12px 0 0; }
+.video-page .video-desc summary { color: #d9ad66; }
+.video-page .video-desc p { color: #d6dbe1; }

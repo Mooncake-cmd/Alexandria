@@ -35,10 +35,21 @@ object Playlists {
         pa.size.compareTo(pb.size)
     }
 
-    /** Aulas numeradas seguem o número; sem número em todos, a ordem de envio (o mais antigo primeiro). */
+    /** Código de aula no começo do título ("#F001 AULA…" → F, 1). */
+    fun lessonCode(title: String): Pair<String, Int>? =
+        Regex("^#([A-Za-z]*)(\\d+)").find(title.trim())?.let { Pair(it.groupValues[1].uppercase(), it.groupValues[2].toIntOrNull() ?: return null) }
+
+    /**
+     * Ordem das aulas: todas com código no começo do título (#F001) seguem o código; todos os títulos
+     * com número seguem o número; senão, a ordem de envio (o mais antigo primeiro).
+     */
     fun lessonOrder(videos: List<CloudVideo>): List<CloudVideo> {
-        val byName = videos.isNotEmpty() && videos.all { hasNumber(it.name) }
-        return if (byName) videos.sortedWith(compareBy(natural) { v: CloudVideo -> v.name }.thenBy { it.date })
+        val codes = videos.associate { it.messageId to lessonCode(it.title) }
+        if (videos.isNotEmpty() && codes.values.all { it != null }) {
+            return videos.sortedWith(compareBy<CloudVideo> { codes[it.messageId]!!.first }.thenBy { codes[it.messageId]!!.second }.thenBy { it.date })
+        }
+        val byName = videos.isNotEmpty() && videos.all { hasNumber(it.title) }
+        return if (byName) videos.sortedWith(compareBy(natural) { v: CloudVideo -> v.title }.thenBy { it.date })
         else videos.sortedWith(compareBy<CloudVideo> { it.date }.thenBy { it.messageId })
     }
 
