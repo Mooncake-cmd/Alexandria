@@ -1,6 +1,6 @@
 # Alexandria — projeto Android
 
-**Versão:** 0.28.0  
+**Versão:** 0.28.1  
 **Pacote:** `com.alexandria.reader`  
 **Plataforma:** Android 6.0 ou superior (API 23+)  
 **Idioma da interface:** Português (Brasil)
@@ -221,6 +221,9 @@ Em todos os formatos:
   (site) e `LibrarySync.kt` (app), com os mesmos testes.
 - Tempo real: o Telegram entrega a mensagem nova pela conexão que o Alexandria já mantém aberta, e o outro aparelho
   aplica em segundos. Com o Alexandria fechado, aplica ao abrir (e o site, também ao voltar para a janela).
+- Na primeira sincronização o aparelho compara com o que já está na nuvem (a nuvem ganha), e numa aba com o mesmo
+  peso nos dois lados a que tem grupo ganha (0.28.1). Ao abrir um livro, a posição é procurada no grupo da aba e nas
+  Mensagens salvas, e vale a mais recente.
 - Cada aparelho guarda o último documento combinado e a lista dos livros que tinha: o que sumiu daqui foi removido
   aqui (vai como remoção para os outros). Na primeira sincronização e para livros que acabaram de chegar (baixados da
   nuvem), vale a organização que já está na nuvem. O espelho não vai para o backup do site.

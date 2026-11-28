@@ -104,4 +104,31 @@ class AppTabsTest {
         assertEquals(phone, LibrarySync.parse(LibrarySync.serialize(phone)))
         assertEquals(LibrarySync.EMPTY, LibrarySync.parse("{lixo"))
     }
+
+    @Test
+    fun firstSyncKeepsTheTabGroupWhicheverDeviceComesFirst() {
+        val phoneMain = AppTab("livros", "Livros", "livros", group)
+        val pcMain = AppTab("livros", "Livros", "livros", null)
+        fun round(remote: LibrarySync.Doc, mirror: LibrarySync.Doc, tab: AppTab, seed: Boolean): Pair<LibrarySync.Doc, LibrarySync.Plan> {
+            val base = if (seed) LibrarySync.merge(remote, mirror) else mirror
+            val mine = LibrarySync.localChanges(base, emptyMap(), listOf(tab), emptyList(), emptyList(), 5000, seed).first
+            val merged = LibrarySync.merge(mine, remote)
+            return Pair(merged, LibrarySync.plan(merged, emptyMap(), listOf(tab)))
+        }
+        for ((first, second) in listOf(phoneMain to pcMain, pcMain to phoneMain)) {
+            val (m1, _) = round(LibrarySync.EMPTY, LibrarySync.EMPTY, first, true)
+            val (m2, p2) = round(m1, LibrarySync.EMPTY, second, true)
+            assertEquals("777", m2.tabs["livros"]!!.chat?.id)
+            assertEquals("777", (p2.tabs ?: listOf(second))[0].chat?.id)
+            val (_, p3) = round(m2, m1, first, false)
+            assertEquals("777", (p3.tabs ?: listOf(first))[0].chat?.id)
+        }
+        // Empate entre abas: a com grupo ganha; mudança com hora nova continua valendo.
+        val withGroup = LibrarySync.Doc(mapOf("livros" to LibrarySync.Tab("Livros", "livros", group, 0, false, 1)), emptyMap())
+        val without = LibrarySync.Doc(mapOf("livros" to LibrarySync.Tab("Livros", "livros", null, 0, false, 1)), emptyMap())
+        assertEquals("777", LibrarySync.merge(without, withGroup).tabs["livros"]!!.chat?.id)
+        assertEquals("777", LibrarySync.merge(withGroup, without).tabs["livros"]!!.chat?.id)
+        val left = LibrarySync.Doc(mapOf("livros" to LibrarySync.Tab("Livros", "livros", null, 0, false, 9000)), emptyMap())
+        assertNull(LibrarySync.merge(withGroup, left).tabs["livros"]!!.chat)
+    }
 }

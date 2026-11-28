@@ -65,15 +65,21 @@ export function serializeDoc(doc: SyncDoc): string {
   return JSON.stringify({ format: 'alexandria-config', version: 1, tabs: sort(doc.tabs), books: sort(doc.books) }, null, 1)
 }
 
-/** Junta dois documentos: em cada item, vale o mudado por último (empate: o primeiro). */
+/**
+ * Junta dois documentos: em cada item, vale o mudado por último. Empate: o primeiro, menos numa aba,
+ * em que a que tem grupo ganha da que não tem (o grupo é a informação que não se pode perder).
+ */
 export function mergeDocs(a: SyncDoc, b: SyncDoc): SyncDoc {
-  const pick = <T extends { updated: number }>(x: Record<string, T>, y: Record<string, T>) => {
+  const pick = <T extends { updated: number }>(x: Record<string, T>, y: Record<string, T>, tie: (old: T, other: T) => boolean = () => false) => {
     const out: Record<string, T> = { ...x }
-    for (const [k, v] of Object.entries(y)) if (!out[k] || v.updated > out[k].updated) out[k] = v
+    for (const [k, v] of Object.entries(y)) if (!out[k] || v.updated > out[k].updated || (v.updated === out[k].updated && tie(out[k], v))) out[k] = v
     return out
   }
-  return { tabs: pick(a.tabs, b.tabs), books: pick(a.books, b.books) }
+  return { tabs: pick(a.tabs, b.tabs, (old, other) => !old.chat && !!other.chat), books: pick(a.books, b.books) }
 }
+
+/** Versão das regras da primeira sincronização (subir faz os aparelhos refazerem a primeira vez). */
+export const SYNC_VERSION = 2
 
 export const sameDoc = (a: SyncDoc, b: SyncDoc) => serializeDoc(a) === serializeDoc(b)
 
@@ -110,7 +116,14 @@ export function localChanges(mirror: SyncDoc, books: Record<string, LocalBook>, 
   tabs.forEach((t, order) => {
     const e = doc.tabs[t.id]
     if (e && sameTab(e, t, order)) return
-    if (seed && e) return
+    if (seed && e) {
+      // Na primeira vez a nuvem ganha, menos quando ela só sabe a aba sem grupo e aqui há um grupo.
+      if (e.updated <= SEED && !e.chat && t.chat && e.type === t.type) {
+        doc.tabs[t.id] = { ...e, chat: t.chat, updated: SEED + 1 }
+        changed = true
+      }
+      return
+    }
     doc.tabs[t.id] = { name: t.name, type: t.type, chat: t.chat, order, deleted: false, updated: stamp }
     changed = true
   })

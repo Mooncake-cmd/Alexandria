@@ -53,10 +53,16 @@ object LibrarySync {
         return JSONObject().put("format", "alexandria-config").put("version", 1).put("tabs", tabs).put("books", books).toString()
     }
 
-    /** Em cada item, vale o mudado por último (empate: o primeiro). */
+    /** Versão das regras da primeira sincronização (subir faz os aparelhos refazerem a primeira vez). */
+    const val VERSION = 2
+
+    /**
+     * Em cada item, vale o mudado por último. Empate: o primeiro, menos numa aba, em que a que tem
+     * grupo ganha da que não tem (o grupo é a informação que não se pode perder).
+     */
     fun merge(a: Doc, b: Doc): Doc {
         val tabs = LinkedHashMap(a.tabs)
-        for ((k, v) in b.tabs) if (tabs[k].let { it == null || v.updated > it.updated }) tabs[k] = v
+        for ((k, v) in b.tabs) if (tabs[k].let { it == null || v.updated > it.updated || (v.updated == it.updated && it.chat == null && v.chat != null) }) tabs[k] = v
         val books = LinkedHashMap(a.books)
         for ((k, v) in b.books) if (books[k].let { it == null || v.updated > it.updated }) books[k] = v
         return Doc(tabs, books)
@@ -89,7 +95,15 @@ object LibrarySync {
         }
         tabs.forEachIndexed { order, t ->
             val e = outTabs[t.id]
-            if (e != null && (same(e, t, order) || seed)) return@forEachIndexed
+            if (e != null && same(e, t, order)) return@forEachIndexed
+            if (e != null && seed) {
+                // Na primeira vez a nuvem ganha, menos quando ela só sabe a aba sem grupo e aqui há um grupo.
+                if (e.updated <= SEED && e.chat == null && t.chat != null && e.type == t.type) {
+                    outTabs[t.id] = e.copy(chat = t.chat, updated = SEED + 1)
+                    changed = true
+                }
+                return@forEachIndexed
+            }
             outTabs[t.id] = Tab(t.name, t.type, t.chat, order, false, stamp)
             changed = true
         }
@@ -181,7 +195,10 @@ object LibrarySync {
             val hadTabs = p.getString("tabs", null)?.let { s -> JSONArray(s).let { a -> (0 until a.length()).map { a.getString(it) } } }.orEmpty()
             val (books, items) = snapshot(db)
             val tabs = AppTabs.all(app)
-            val mine = localChanges(mirror, books, tabs, hadKeys, hadTabs, System.currentTimeMillis(), !p.getBoolean("seeded", false)).first
+            // Primeira vez (ou regras novas): compara com o que já está na nuvem, para a nuvem ganhar.
+            val seed = !p.getBoolean("seeded", false) || p.getInt("version", 1) < VERSION
+            val base = if (seed) merge(remote, mirror) else mirror
+            val mine = localChanges(base, books, tabs, if (seed) emptyList() else hadKeys, if (seed) emptyList() else hadTabs, System.currentTimeMillis(), seed).first
             val merged = merge(mine, remote)
             val plan = plan(merged, books, tabs)
             applying = true
@@ -204,7 +221,7 @@ object LibrarySync {
             val finish = { saved: Doc ->
                 val after = snapshot(db).first.keys
                 p.edit().putString("doc", serialize(saved)).putString("keys", JSONArray(after.toList()).toString())
-                    .putString("tabs", JSONArray(AppTabs.all(app).map { it.id }).toString()).putBoolean("seeded", true).apply()
+                    .putString("tabs", JSONArray(AppTabs.all(app).map { it.id }).toString()).putBoolean("seeded", true).putInt("version", VERSION).apply()
                 running = false
                 done(changedHere)
                 if (again) {

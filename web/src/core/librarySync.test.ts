@@ -58,3 +58,44 @@ describe('sincronização da biblioteca', () => {
     expect(parseDoc('{lixo')).toEqual(emptyDoc())
   })
 })
+
+describe('primeira sincronização com abas diferentes nos dois aparelhos (defeito da 0.26)', () => {
+  /** Uma rodada de um aparelho, como em siteSync/LibrarySync. */
+  function round(remote: ReturnType<typeof emptyDoc>, mirror: ReturnType<typeof emptyDoc>, tabs: AppTab[], seed: boolean) {
+    const base = seed ? mergeDocs(remote, mirror) : mirror
+    const mine = localChanges(base, {}, tabs, [], [], 5000, seed).doc
+    const merged = mergeDocs(mine, remote)
+    return { merged, plan: planFor(merged, {}, tabs), written: mergeDocs(merged, remote) }
+  }
+  const group = { id: '777', accessHash: '1', title: 'Alexandria — biblioteca' }
+  const phoneMain: AppTab = { ...main, chat: group }
+  const pcMain: AppTab = { ...main, chat: null }
+
+  it('a aba com grupo ganha, qualquer que seja o aparelho que sincroniza primeiro', () => {
+    for (const order of ['celular-primeiro', 'pc-primeiro']) {
+      let cloud = emptyDoc()
+      const first = order === 'celular-primeiro' ? phoneMain : pcMain
+      const second = order === 'celular-primeiro' ? pcMain : phoneMain
+      const r1 = round(cloud, emptyDoc(), [first], true)
+      cloud = r1.written
+      const r2 = round(cloud, emptyDoc(), [second], true)
+      cloud = r2.written
+      expect(cloud.tabs.livros.chat?.id).toBe('777')
+      // O primeiro aparelho, na rodada seguinte (com o espelho que ele guardou), também passa a usar o grupo.
+      const r3 = round(cloud, r1.merged, [first], false)
+      const firstTabs = r3.plan.tabs ?? [first]
+      expect(firstTabs[0].chat?.id).toBe('777')
+      const secondTabs = r2.plan.tabs ?? [second]
+      expect(secondTabs[0].chat?.id).toBe('777')
+    }
+  })
+
+  it('empate entre abas: a que tem grupo ganha; mudança de verdade (hora nova) continua valendo', () => {
+    const withGroup = { tabs: { livros: { name: 'Livros', type: 'livros' as const, chat: group, order: 0, deleted: false, updated: 1 } }, books: {} }
+    const without = { tabs: { livros: { name: 'Livros', type: 'livros' as const, chat: null, order: 0, deleted: false, updated: 1 } }, books: {} }
+    expect(mergeDocs(without, withGroup).tabs.livros.chat?.id).toBe('777')
+    expect(mergeDocs(withGroup, without).tabs.livros.chat?.id).toBe('777')
+    const left = { tabs: { livros: { ...without.tabs.livros, updated: 9000 } }, books: {} }
+    expect(mergeDocs(withGroup, left).tabs.livros.chat).toBeNull()
+  })
+})

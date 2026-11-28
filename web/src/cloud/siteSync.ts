@@ -3,7 +3,7 @@
  * aba/prateleira/Estante de cada livro e livros removidos, pelas Mensagens salvas, em tempo real
  * enquanto o site estiver aberto.
  */
-import { localChanges, mergeDocs, planFor, sameDoc, emptyDoc, type LocalBook, type SyncDoc } from '../core/librarySync'
+import { localChanges, mergeDocs, planFor, sameDoc, emptyDoc, SYNC_VERSION, type LocalBook, type SyncDoc } from '../core/librarySync'
 import { tabOf } from '../core/tabs'
 import { allItems, getPref, isFinished, onLibraryChange, removeItem, setPref, updateItem, type LibraryItem } from '../storage/library'
 import { getTabs, onTabsChange, saveTabs } from '../storage/tabs'
@@ -16,6 +16,8 @@ interface Mirror {
   hadKeys: string[]
   hadTabs: string[]
   seeded: boolean
+  /** Regras da primeira sincronização usadas (versões antigas refazem a primeira vez). */
+  version?: number
 }
 
 const MIRROR = 'syncMirror'
@@ -64,7 +66,10 @@ async function round() {
   if (!api) return
   const mirror = (await getPref<Mirror>(MIRROR)) ?? { doc: emptyDoc(), hadKeys: [], hadTabs: [], seeded: false }
   const [{ books, ids }, tabs, remote] = await Promise.all([snapshot(), getTabs(), readConfig(api)])
-  const mine = localChanges(mirror.doc, books, tabs, mirror.hadKeys, mirror.hadTabs, Date.now(), !mirror.seeded).doc
+  // Primeira vez (ou regras novas): compara com o que já está na nuvem, para a nuvem ganhar.
+  const seed = !mirror.seeded || (mirror.version ?? 1) < SYNC_VERSION
+  const base = seed ? mergeDocs(remote, mirror.doc) : mirror.doc
+  const mine = localChanges(base, books, tabs, seed ? [] : mirror.hadKeys, seed ? [] : mirror.hadTabs, Date.now(), seed).doc
   const merged = mergeDocs(mine, remote)
   const plan = planFor(merged, books, tabs)
   applying = true
@@ -83,7 +88,7 @@ async function round() {
   }
   const saved = sameDoc(merged, remote) ? merged : await writeConfig(api, merged)
   const after = await snapshot()
-  await setPref(MIRROR, { doc: saved, hadKeys: Object.keys(after.books), hadTabs: (await getTabs()).map((t) => t.id), seeded: true } satisfies Mirror)
+  await setPref(MIRROR, { doc: saved, hadKeys: Object.keys(after.books), hadTabs: (await getTabs()).map((t) => t.id), seeded: true, version: SYNC_VERSION } satisfies Mirror)
 }
 
 let started = false

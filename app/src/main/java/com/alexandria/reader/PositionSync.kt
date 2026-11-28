@@ -240,7 +240,16 @@ object PositionSync {
     fun pull(context: Activity, name: String, size: Long, tab: String = AppTabs.MAIN, done: (SyncEntry?) -> Unit) {
         if (provider(context) == "telegram") {
             val (on, chat) = AppTabs.cloudOf(context, tab)
-            return if (on) TelegramCloud.pullPosition(context, chat, SyncData.key(name, size), done) else done(null)
+            if (!on) return done(null)
+            val key = SyncData.key(name, size)
+            if (chat == null) return TelegramCloud.pullPosition(context, null, key, done)
+            // Procura no grupo da aba e também nas Mensagens salvas: vale a mais recente (se um
+            // aparelho gravou num lugar e o outro procura no outro, a posição não se perde).
+            return TelegramCloud.pullPosition(context, chat, key) { inGroup ->
+                TelegramCloud.pullPosition(context, null, key) { inSaved ->
+                    done(listOfNotNull(inGroup, inSaved).maxByOrNull { it.updated })
+                }
+            }
         }
         val s = settings(context) ?: return done(null)
         val app = context.applicationContext

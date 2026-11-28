@@ -3,6 +3,10 @@
 Cada seção vira o texto da Release no GitHub e aparece no aviso de atualização do app.
 A versão mais nova fica em cima.
 
+## 0.28.1
+- Corrige a posição de leitura que não passava do celular para o computador: na primeira sincronização, cada aparelho podia ficar com a aba Livros ligada a um lugar diferente (grupo num, Mensagens salvas no outro). Agora a aba com grupo vale nos dois, e os aparelhos refazem a primeira sincronização uma vez.
+- Ao abrir um livro, a posição é procurada no grupo da aba e nas Mensagens salvas, e vale a mais recente.
+
 ## 0.28.0
 - Player de filmes e cursos: a barra de tempo não pula mais enquanto você arrasta, e o vídeo vai para o ponto exato escolhido.
 - Toque duplo: à esquerda volta 10 s, à direita avança 10 s, no meio pausa ou continua.

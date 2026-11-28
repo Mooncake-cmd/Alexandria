@@ -157,8 +157,16 @@ export async function pullPosition(name: string, size: number, tab?: string): Pr
   if (provider === 'github') return pullFromGitHub(name, size)
   if (provider !== 'telegram' || size <= 0) return null
   try {
-    const api = await apiOfTab(tab)
-    return api ? await limited(pullPositionFrom(api, await bookKey(name, size))) : null
+    // Procura no grupo da aba e também nas Mensagens salvas: vale a mais recente (se um aparelho
+    // gravou num lugar e o outro procura no outro, a posição não se perde).
+    const target = await targetOfTab(tab)
+    const key = await bookKey(name, size)
+    const places = target && target !== 'me' ? [target, 'me' as const] : ['me' as const]
+    const found = await Promise.all(places.map(async (t) => {
+      const api = await telegramApi(t)
+      return api ? limited(pullPositionFrom(api, key)).catch(() => null) : null
+    }))
+    return found.filter((e): e is SyncEntry => !!e).sort((a, b) => b.updated - a.updated)[0] ?? null
   } catch (e) {
     await rememberTelegramError(e)
     return null
