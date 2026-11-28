@@ -3,6 +3,11 @@
 Cada seção vira o texto da Release no GitHub e aparece no aviso de atualização do app.
 A versão mais nova fica em cima.
 
+## 0.26.0
+- Abas e organização iguais em todos os aparelhos (com a mesma conta do Telegram): criar, renomear e apagar abas, o grupo de cada aba, prateleiras, Estante e a aba de cada livro passam de um aparelho para o outro em segundos, com o Alexandria aberto nos dois (ou ao abrir).
+- Remover um livro tira ele dos outros aparelhos também (o arquivo continua na nuvem, se estiver lá, para baixar de novo).
+- Um livro baixado da nuvem já entra na aba e na prateleira em que estava no outro aparelho.
+
 ## 0.25.0
 - Cursos e coleções pelos tópicos do grupo: na aba de Cursos, cada tópico é um curso, com as aulas em ordem (pelo número no nome, "Aula 2" antes de "Aula 10", ou pela ordem de envio), quantas você já assistiu e o botão Começar/Continuar. Na aba de Filmes, cada tópico é uma coleção.
 - Nos cursos, a próxima aula começa sozinha depois de 5 segundos (dá para cancelar), e o player mostra "aula 2 de 12" e "Próxima ›".

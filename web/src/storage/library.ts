@@ -101,6 +101,11 @@ export async function addBook(name: string, format: string, file: Blob, now = Da
   return result
 }
 
+/** Muda campos de um livro (usado também pela sincronização entre aparelhos). */
+export async function updateItem(id: number, change: (item: LibraryItem) => Partial<LibraryItem>) {
+  return update(id, change)
+}
+
 async function update(id: number, change: (item: LibraryItem) => Partial<LibraryItem>) {
   await transaction(['items'], 'readwrite', async (tx) => {
     const item = await get<LibraryItem>(tx, 'items', id)

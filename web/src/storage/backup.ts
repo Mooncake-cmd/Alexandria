@@ -10,7 +10,8 @@ const DATA_STORES: StoreName[] = ['items', 'notes', 'terms', 'readingDays', 'rea
 const BLOB_STORES: StoreName[] = ['covers', 'files']
 export const BACKUP_FORMAT = 'alexandria-backup'
 /** Acessos guardados (token do GitHub, sessão do Telegram): não vão para o backup, que pode ser compartilhado. */
-const PRIVATE_PREFS = ['sync', 'telegram']
+// syncMirror: o espelho da sincronização entre aparelhos é deste navegador (restaurá-lo em outro faria remoções erradas).
+const PRIVATE_PREFS = ['sync', 'telegram', 'syncMirror']
 export const BACKUP_VERSION = 1
 
 interface Dump {

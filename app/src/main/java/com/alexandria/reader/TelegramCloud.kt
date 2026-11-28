@@ -205,6 +205,11 @@ class WebViewCloudEngine(context: Context) : CloudEngine {
 
         @JavascriptInterface
         fun write(token: String, base64: String): Boolean = CloudFiles.append(token, Base64.decode(base64, Base64.NO_WRAP))
+
+        @JavascriptInterface
+        fun event(name: String) {
+            main.post { TelegramCloud.dispatch(name) }
+        }
     }
 
     private fun ensureWebView() {
@@ -348,6 +353,7 @@ object TelegramCloud {
     /** Encerra a sessão no Telegram (some de "Dispositivos") e esquece aqui, mesmo sem internet. */
     fun logout(context: Context, done: () -> Unit) {
         val app = context.applicationContext
+        LibrarySync.forget(app)
         call(context, "logout") {
             app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply()
             done()
@@ -485,6 +491,24 @@ object TelegramCloud {
 
     fun renameTopic(context: Context, chat: CloudChat, topicId: Int, title: String, done: (Result<Unit>) -> Unit) =
         call(context, "renameTopic", JSONObject().put("topicId", topicId).put("title", title), chat = chat) { done(it.map { }) }
+
+    // ---------- organização da biblioteca (Mensagens salvas) e avisos em tempo real ----------
+
+    private val listeners = java.util.concurrent.CopyOnWriteArrayList<(String) -> Unit>()
+
+    /** Recebe os avisos do Telegram ("config": outro aparelho mudou a organização). */
+    fun addListener(listener: (String) -> Unit) = listeners.add(listener)
+    fun removeListener(listener: (String) -> Unit) = listeners.remove(listener)
+    fun dispatch(name: String) = listeners.forEach { it(name) }
+
+    fun readConfig(context: Context, done: (Result<LibrarySync.Doc>) -> Unit) =
+        call(context, "readConfig") { r -> done(r.mapCatching { LibrarySync.parse(JSONObject("{\"v\":$it}").getString("v")) }) }
+
+    fun writeConfig(context: Context, doc: LibrarySync.Doc, done: (Result<LibrarySync.Doc>) -> Unit) =
+        call(context, "writeConfig", JSONObject().put("doc", LibrarySync.serialize(doc))) { r -> done(r.mapCatching { LibrarySync.parse(JSONObject("{\"v\":$it}").getString("v")) }) }
+
+    /** Liga o aviso em tempo real (uma vez por abertura do app). */
+    fun watch(context: Context) = call(context, "watch") {}
 
     /** Posições salvas no grupo (livros e vídeos), pela chave nome+tamanho. */
     fun positions(context: Context, chat: CloudChat?, done: (Result<Map<String, SyncEntry>>) -> Unit) =

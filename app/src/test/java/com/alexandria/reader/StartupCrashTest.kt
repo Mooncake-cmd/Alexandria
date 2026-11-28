@@ -34,8 +34,14 @@ class StartupCrashTest {
     }
 
     private fun open() {
+        // Motor falso que não responde: o app tem de abrir mesmo assim.
+        TelegramCloud.reset()
+        TelegramCloud.engineFactory = { object : CloudEngine { override fun call(method: String, args: org.json.JSONObject, onProgress: ((Float) -> Unit)?, done: (Result<String>) -> Unit) = Unit } }
         Robolectric.buildActivity(MainActivity::class.java).setup().get()
         shadowOf(Looper.getMainLooper()).idle()
+        TelegramCloud.reset()
+        TelegramCloud.engineFactory = { WebViewCloudEngine(it) }
+        LibrarySync.reset()
     }
 
     @Test

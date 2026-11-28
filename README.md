@@ -1,6 +1,6 @@
 # Alexandria — projeto Android
 
-**Versão:** 0.25.0  
+**Versão:** 0.26.0  
 **Pacote:** `com.alexandria.reader`  
 **Plataforma:** Android 6.0 ou superior (API 23+)  
 **Idioma da interface:** Português (Brasil)
@@ -202,6 +202,21 @@ Em todos os formatos:
 - **Continuar assistindo**: a posição de cada vídeo vai para o arquivo de posições do grupo da aba (o mesmo dos
   livros), a cada 15 s tocando, ao pausar, ao sair e no fim. A lista mostra "Continuar assistindo", "Parou em…" e
   "✓ Assistido" (perto do fim, sem contar os créditos).
+
+### Sincronização da organização (0.26)
+
+- Com o Telegram conectado (a mesma conta nos aparelhos), a organização da biblioteca fica igual em todos: abas
+  (nome, tipo, grupo, ordem, apagadas), e de cada livro a aba, a prateleira e a Estante, além dos livros removidos.
+- Fica num arquivo `alexandria-config.json` nas Mensagens salvas (etiqueta `#alexandria_config`); cada item leva a
+  hora da última mudança e vale a mais recente (como a posição de leitura). Regras em `web/src/core/librarySync.ts`
+  (site) e `LibrarySync.kt` (app), com os mesmos testes.
+- Tempo real: o Telegram entrega a mensagem nova pela conexão que o Alexandria já mantém aberta, e o outro aparelho
+  aplica em segundos. Com o Alexandria fechado, aplica ao abrir (e o site, também ao voltar para a janela).
+- Cada aparelho guarda o último documento combinado e a lista dos livros que tinha: o que sumiu daqui foi removido
+  aqui (vai como remoção para os outros). Na primeira sincronização e para livros que acabaram de chegar (baixados da
+  nuvem), vale a organização que já está na nuvem. O espelho não vai para o backup do site.
+- Fora da sincronização: o arquivo de cada livro (cada aparelho tem a sua cópia), "Liberar espaço", notas,
+  marcadores, glossário e tempo de leitura.
 
 ### Notas, Estatísticas e Ajustes
 

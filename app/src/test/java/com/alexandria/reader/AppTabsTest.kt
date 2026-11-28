@@ -79,4 +79,29 @@ class AppTabsTest {
             assertEquals(listOf(AppTabs.MAIN, AppTabs.MAIN), db.all().map { it.tab })
         }
     }
+
+    @Test
+    fun syncRulesMatchTheSite() {
+        val main = AppTab("livros", "Livros", "livros", null)
+        val movies = AppTab("filmes", "Filmes", "filmes", group)
+        fun book(tab: String = "livros", shelf: String = "", finished: Boolean = false) = LibrarySync.Local("Moby.epub", 10, tab, shelf, finished)
+        // Primeira vez: o que já está na nuvem ganha.
+        val phone = LibrarySync.localChanges(LibrarySync.EMPTY, mapOf("k" to book("livros", "Clássicos")), listOf(main, movies), emptyList(), emptyList(), 5000, false).first
+        val pc = LibrarySync.localChanges(phone, mapOf("k" to book()), listOf(main), emptyList(), emptyList(), 9000, true).first
+        assertEquals("Clássicos", pc.books["k"]!!.shelf)
+        val plan = LibrarySync.plan(pc, mapOf("k" to book()), listOf(main))
+        assertEquals(listOf(LibrarySync.Update("k", "livros", "Clássicos", false)), plan.update)
+        assertEquals(listOf("livros", "filmes"), plan.tabs!!.map { it.id })
+        // Removido e aba apagada viram marcas com hora nova.
+        val after = LibrarySync.localChanges(pc, emptyMap(), listOf(main), listOf("k"), listOf("livros", "filmes"), 200, false)
+        assertEquals(true, after.second)
+        assertEquals(true, after.first.books["k"]!!.removed)
+        assertEquals(true, after.first.tabs["filmes"]!!.deleted)
+        // Livro baixado da nuvem assume a organização de lá.
+        val arrived = LibrarySync.localChanges(phone, mapOf("k" to book()), listOf(main), emptyList(), emptyList(), 900, false).first
+        assertEquals("Clássicos", arrived.books["k"]!!.shelf)
+        // Ida e volta pelo JSON, e documento estragado vira vazio.
+        assertEquals(phone, LibrarySync.parse(LibrarySync.serialize(phone)))
+        assertEquals(LibrarySync.EMPTY, LibrarySync.parse("{lixo"))
+    }
 }

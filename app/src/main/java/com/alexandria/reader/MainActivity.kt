@@ -60,6 +60,7 @@ class MainActivity : Activity() {
         savedInstanceState?.getStringArrayList(KEY_OPEN_ESTANTE)?.let { openEstante += it }
         pendingCoverId = savedInstanceState?.getLong(KEY_PENDING_COVER) ?: 0L
         showSection(section)
+        TelegramCloud.addListener(configListener)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -78,6 +79,8 @@ class MainActivity : Activity() {
             refreshOnResume = false
             showSection(section)
         }
+        // Ao voltar para o app: traz o que mudou nos outros aparelhos e envia o daqui.
+        syncLibrary(force = true)
         // Voltou do player: onde os vídeos pararam pode ter mudado.
         if (section == SECTION_LIBRARY && videos != null) AppTabs.current(this).takeIf { it.isVideo }?.let { refreshVideoPositions(it) }
         // Voltou da tela do Android que permite instalar atualizações.
@@ -159,6 +162,8 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         destroyed = true
+        TelegramCloud.removeListener(configListener)
+        syncHandler.removeCallbacks(syncSoon)
         background.shutdownNow()
         database.close()
         super.onDestroy()
@@ -294,6 +299,8 @@ class MainActivity : Activity() {
     // ---------- Biblioteca ----------
 
     private fun showLibrary() {
+        // Toda mudança na biblioteca passa por aqui (redesenho): se a organização mudou, sincroniza.
+        scheduleSync()
         setContentView(baseScreen(SECTION_LIBRARY))
         val tab = AppTabs.current(this)
         if (cloudTab != tab.id) {
@@ -1097,6 +1104,12 @@ class MainActivity : Activity() {
     }
 
     private fun removeItem(entry: LibraryItem) {
+        removeQuietly(entry)
+        showLibrary()
+    }
+
+    /** Tira o livro deste aparelho (permissão, registro e cópias), sem redesenhar a tela. */
+    private fun removeQuietly(entry: LibraryItem) {
         try {
             // Libera a permissão persistida: o Android limita quantas ela pode guardar por app.
             contentResolver.releasePersistableUriPermission(
@@ -1111,7 +1124,43 @@ class MainActivity : Activity() {
             BookFiles.delete(applicationContext, entry.id)
             owned?.delete() // cópia recebida de outro app: o arquivo é do Alexandria
         }
-        showLibrary()
+    }
+
+    // ---------- sincronização da organização entre aparelhos ----------
+
+    /** Retrato da organização daqui: só sincroniza quando ele muda. */
+    private var syncedSignature = ""
+    private val syncHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val syncSoon = Runnable { syncLibrary() }
+    private val configListener: (String) -> Unit = { name -> if (name == "config" && !destroyed) syncLibrary(force = true) }
+    private var watching = false
+
+    private fun signature(): String =
+        database.all().joinToString("|") { "${it.id}:${it.tab}:${it.shelf}:${it.finished}" } + "#" + AppTabs.all(this).joinToString("|") { "${it.id}:${it.name}:${it.type}:${it.chat?.id}" }
+
+    /** Depois de uma mudança aqui: sincroniza em 1,5 s (junta várias mudanças seguidas). */
+    private fun scheduleSync() {
+        if (LibrarySync.applying || !TelegramCloud.connected(this)) return
+        syncHandler.removeCallbacks(syncSoon)
+        syncHandler.postDelayed(syncSoon, 1500)
+    }
+
+    private fun syncLibrary(force: Boolean = false) {
+        if (!TelegramCloud.connected(this)) return
+        if (!watching) {
+            watching = true
+            TelegramCloud.watch(this)
+        }
+        val now = signature()
+        if (!force && now == syncedSignature) return
+        LibrarySync.syncNow(this, database, ::removeQuietly) { changed ->
+            if (destroyed) return@syncNow
+            syncedSignature = signature()
+            if (changed) {
+                cloudBooks = null
+                showSection(section)
+            }
+        }
     }
 
     // ---------- Notas ----------

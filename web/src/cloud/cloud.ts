@@ -391,3 +391,15 @@ export async function renameCloudTopic(tab: string, topicId: number, title: stri
   const { chat, gram, c } = await groupOf(tab)
   await gram.renameTopic(c, chat, topicId, title)
 }
+
+// ---------- sincronização da organização (ver librarySync) ----------
+
+/** Ligação com as Mensagens salvas (onde fica o documento de organização). */
+export const savedApi = () => telegramApi('me')
+
+/** Liga o aviso em tempo real das mudanças vindas de outros aparelhos. */
+export async function watchConfigChanges(onChange: () => void): Promise<() => void> {
+  if (apiFactory) return () => {}
+  const { gram, client: c } = await client()
+  return gram.watchConfig(c, onChange)
+}

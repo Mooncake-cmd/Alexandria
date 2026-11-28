@@ -254,6 +254,7 @@ function TelegramSection() {
     login.current = null
     toast(`Conectado ao Telegram como ${name}.`)
     load()
+    import('../cloud/siteSync').then((m) => m.startSiteSync())
   }
   const sendCode = (e: Event) => {
     e.preventDefault()

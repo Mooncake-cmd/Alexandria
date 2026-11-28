@@ -7,7 +7,8 @@
  * `AndroidCloud.progress(id, fração)`. Arquivos passam em pedaços (base64): `read(token, início,
  * tamanho)` para enviar e `write(token, base64)` para baixar.
  */
-import { copyCloud, downloadBook, listCloudBooks, listVideos, pullPositionFrom, pushPositionTo, readPositions, removeCloudBook, uploadBook, type TgApi } from './telegramCloud'
+import { copyCloud, downloadBook, listCloudBooks, listVideos, pullPositionFrom, pushPositionTo, readConfig, readPositions, removeCloudBook, uploadBook, writeConfig, type TgApi } from './telegramCloud'
+import { parseDoc, serializeDoc } from '../core/librarySync'
 import type { VideoSource } from './gramApi'
 import type { CloudChat, CloudTarget } from './gramApi'
 import type { SyncEntry } from '../storage/sync'
@@ -19,6 +20,8 @@ interface Bridge {
   read(token: string, offset: number, length: number): string
   write(token: string, base64: string): boolean
   ready(): void
+  /** Aviso vindo do Telegram (ex.: "config": outro aparelho mudou a organização). */
+  event?(name: string): void
 }
 
 declare global {
@@ -152,6 +155,19 @@ const methods: Record<string, (args: Args, id: string, bridge: Bridge) => Promis
   async positions() {
     return readPositions(await api())
   },
+  // ---------- organização da biblioteca (sempre nas Mensagens salvas) ----------
+  async readConfig() {
+    return serializeDoc(await readConfig(await api('me')))
+  },
+  async writeConfig(args) {
+    return serializeDoc(await writeConfig(await api('me'), parseDoc(String(args.doc ?? ''))))
+  },
+  async watch(_args, _id, bridge) {
+    if (watching || window.__alxTestApi || window.__alxTestApis) return true
+    const { gram, client: c } = await client()
+    watching = gram.watchConfig(c, () => bridge.event?.('config'))
+    return true
+  },
   // ---------- tópicos do grupo (cursos e coleções) ----------
   async topics() {
     if (window.__alxTestTopics) return window.__alxTestTopics
@@ -232,6 +248,9 @@ const methods: Record<string, (args: Args, id: string, bridge: Bridge) => Promis
     return true
   }
 }
+
+/** Aviso em tempo real das mudanças de organização (ligado uma vez). */
+let watching: (() => void) | null = null
 
 /** Vídeos abertos pelo player (por grupo e mensagem). */
 const sources = new Map<string, Promise<VideoSource>>()

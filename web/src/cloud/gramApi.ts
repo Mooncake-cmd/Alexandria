@@ -5,6 +5,8 @@
  */
 import './nodeShim'
 import { Api, TelegramClient } from 'telegram'
+import { NewMessage, type NewMessageEvent } from 'telegram/events'
+import { CONFIG_TAG } from '../core/librarySync'
 import { StringSession } from 'telegram/sessions'
 import { CustomFile } from 'telegram/client/uploads'
 import { Buffer } from 'buffer'
@@ -392,4 +394,19 @@ export async function createTopic(client: TelegramClient, chat: CloudChat, title
 
 export async function renameTopic(client: TelegramClient, chat: CloudChat, topicId: number, title: string) {
   await client.invoke(new Api.channels.EditForumTopic({ channel: peerOf(chat), topicId, title }))
+}
+
+// ---------- avisos em tempo real ----------
+
+/**
+ * Avisa quando o documento de organização muda (gravado por outro aparelho): o Telegram entrega a
+ * mensagem nova pela conexão aberta, como faz com as mensagens comuns. Devolve a função que para.
+ */
+export function watchConfig(client: TelegramClient, onChange: () => void): () => void {
+  const filter = new NewMessage({})
+  const handler = (event: NewMessageEvent) => {
+    if ((event.message?.message ?? '').includes(CONFIG_TAG)) onChange()
+  }
+  client.addEventHandler(handler, filter)
+  return () => client.removeEventHandler(handler, filter)
 }

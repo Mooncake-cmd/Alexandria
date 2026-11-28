@@ -34,6 +34,8 @@ class TelegramCloudTest {
         var chat: JSONObject? = null
         val ads = JSONArray()
         val videoList = JSONArray()
+        var config = "{}"
+        var configWrites = 0
         var forum = false
         val topics = LinkedHashMap<Int, String>()
         var needsPassword = false
@@ -111,6 +113,13 @@ class TelegramCloudTest {
                             "copyFromSaved" -> JSONObject().put("books", 2).put("positions", true).toString()
                             "sponsored" -> ads.toString()
                             "videos" -> videoList.toString()
+                            "readConfig" -> JSONObject.quote(config)
+                            "writeConfig" -> {
+                                config = LibrarySync.serialize(LibrarySync.merge(LibrarySync.parse(args.getString("doc")), LibrarySync.parse(config)))
+                                configWrites++
+                                JSONObject.quote(config)
+                            }
+                            "watch" -> "true"
                             "positions" -> JSONObject().apply { positions.forEach { (k, v) -> put(k, v) } }.toString()
                             "topics" -> JSONObject().put("forum", forum).put("topics", JSONArray(topics.map { (id, title) -> JSONObject().put("id", id).put("title", title) })).toString()
                             "enableTopics" -> {
@@ -147,6 +156,8 @@ class TelegramCloudTest {
         context.getSharedPreferences("telegram", Context.MODE_PRIVATE).edit().clear().commit()
         context.getSharedPreferences("cloud", Context.MODE_PRIVATE).edit().clear().commit()
         context.getSharedPreferences("tabs", Context.MODE_PRIVATE).edit().clear().commit()
+        context.getSharedPreferences("librarysync", Context.MODE_PRIVATE).edit().clear().commit()
+        LibrarySync.reset()
         PositionSync.disconnect(context)
     }
 
@@ -418,5 +429,48 @@ class TelegramCloudTest {
         TelegramCloud.topics(context, group) { found = it.getOrThrow() }
         assertEquals(TelegramCloud.Topics(true, listOf(Playlists.Topic(100, "Python do zero"))), found)
         assertEquals("777", engine.chat!!.getString("id"))
+    }
+
+    @Test
+    fun libraryOrganizationSyncsBothWays() {
+        login()
+        context.deleteDatabase("alexandria.db")
+        val db = LibraryDatabase(context)
+        val id = db.add("Moby.epub", "content://m", "epub", 10)!!
+        val key = SyncData.key("Moby.epub", 10)
+        // O outro aparelho já tinha gravado: aba de filmes e o livro na prateleira "Clássicos", concluído.
+        engine.config = LibrarySync.serialize(LibrarySync.Doc(
+            mapOf("livros" to LibrarySync.Tab("Livros", "livros", null, 0, false, 50), "filmes" to LibrarySync.Tab("Filmes", "filmes", CloudChat("8", "1", "F"), 1, false, 50)),
+            mapOf(key to LibrarySync.Book("Moby.epub", 10, "livros", "Clássicos", true, false, 50))
+        ))
+        var changed: Boolean? = null
+        LibrarySync.syncNow(context, db, { db.remove(it.id) }) { changed = it }
+        assertEquals(true, changed)
+        assertEquals(listOf("livros", "filmes"), AppTabs.all(context).map { it.id })
+        assertEquals("Clássicos", db.find(id)!!.shelf)
+        assertTrue(db.find(id)!!.finished)
+
+        // Mudança aqui vai para a nuvem com hora nova.
+        db.setShelf(id, "Releituras")
+        LibrarySync.syncNow(context, db, { db.remove(it.id) })
+        assertEquals("Releituras", LibrarySync.parse(engine.config).books[key]!!.shelf)
+
+        // O outro aparelho removeu o livro: sai daqui também.
+        val doc = LibrarySync.parse(engine.config)
+        engine.config = LibrarySync.serialize(doc.copy(books = doc.books + (key to doc.books[key]!!.copy(removed = true, updated = System.currentTimeMillis() + 1000))))
+        LibrarySync.syncNow(context, db, { db.remove(it.id) })
+        assertNull(db.find(id))
+
+        // Apagar uma aba aqui marca a aba como apagada para os outros.
+        AppTabs.save(context, AppTabs.all(context).filter { it.id != "filmes" })
+        val writes = engine.configWrites
+        LibrarySync.syncNow(context, db, { db.remove(it.id) })
+        assertTrue(LibrarySync.parse(engine.config).tabs["filmes"]!!.deleted)
+        assertTrue(engine.configWrites > writes)
+        // Sem mudança: nada é gravado.
+        val again = engine.configWrites
+        LibrarySync.syncNow(context, db, { db.remove(it.id) })
+        assertEquals(again, engine.configWrites)
+        db.close()
     }
 }

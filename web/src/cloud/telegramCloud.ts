@@ -16,6 +16,7 @@
  */
 import { bookKey, mergeSync, parseSync, serializeSync, type SyncEntry } from '../storage/sync'
 import { detectFormat } from '../core/formats'
+import { CONFIG_FILE, CONFIG_TAG, emptyDoc, mergeDocs, parseDoc, serializeDoc, type SyncDoc } from '../core/librarySync'
 
 export const BOOK_TAG = '#alexandria_livro'
 export const POSITIONS_TAG = '#alexandria_posicoes'
@@ -274,4 +275,33 @@ export function formatDuration(seconds: number): string {
   const m = Math.floor((seconds % 3600) / 60)
   const s = Math.floor(seconds % 60)
   return h ? `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}` : `${m}:${String(s).padStart(2, '0')}`
+}
+
+// ---------- organização da biblioteca (abas, prateleiras, Estante, remoções) ----------
+
+async function configMessages(api: TgApi): Promise<TgMessage[]> {
+  const [found, recent] = await Promise.all([api.search(CONFIG_TAG), api.files ? api.files(100) : Promise.resolve([])])
+  const seen = new Set<number>()
+  return [...found, ...recent]
+    .filter((m) => m.caption.includes(CONFIG_TAG) && (!m.fileName || m.fileName === CONFIG_FILE) && !seen.has(m.id) && !!seen.add(m.id))
+    .sort((a, b) => b.date - a.date || b.id - a.id)
+}
+
+/** O documento de organização das Mensagens salvas (vazio se ainda não existe). */
+export async function readConfig(api: TgApi): Promise<SyncDoc> {
+  const latest = (await configMessages(api))[0]
+  if (!latest) return emptyDoc()
+  return parseDoc(new TextDecoder().decode(await api.download(latest.id)))
+}
+
+/** Grava o documento (juntando com o que estiver lá agora) e apaga os antigos. Devolve o gravado. */
+export async function writeConfig(api: TgApi, doc: SyncDoc): Promise<SyncDoc> {
+  const old = await configMessages(api)
+  const current = old[0] ? parseDoc(new TextDecoder().decode(await api.download(old[0].id))) : emptyDoc()
+  const merged = mergeDocs(doc, current)
+  if (old[0] && serializeDoc(merged) === serializeDoc(current)) return current
+  const caption = `${CONFIG_TAG}\nOrganização do Alexandria: abas, prateleiras e Estante (não apague).`
+  await api.upload(CONFIG_FILE, new TextEncoder().encode(serializeDoc(merged)), caption)
+  if (old.length) await api.remove(old.map((m) => m.id))
+  return merged
 }

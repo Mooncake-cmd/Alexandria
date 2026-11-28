@@ -14,6 +14,7 @@ import { VideoPlayer } from './screens/VideoPlayer'
 import { MAIN_TAB, isVideoTab, type AppTab } from './core/tabs'
 import { getTabs, onTabsChange } from './storage/tabs'
 import { newTab } from './screens/tabActions'
+import { startSiteSync } from './cloud/siteSync'
 import type { IconName } from './ui/icons'
 
 const tabIcon = (tab: AppTab): IconName => (tab.type === 'filmes' ? 'film' : tab.type === 'cursos' ? 'course' : 'library')
@@ -49,6 +50,10 @@ export function App() {
   const [route, setRoute] = useState(currentRoute)
   const [dragging, setDragging] = useState(false)
   const tabs = useTabs()
+  // Abas, prateleiras, Estante e remoções iguais em todos os aparelhos (com o Telegram conectado).
+  useEffect(() => {
+    startSiteSync()
+  }, [])
   const routeRef = useRef(route)
   routeRef.current = route
   // Arquivos soltos ou abertos com o Alexandria vão para a aba de livros aberta (ou a principal).
