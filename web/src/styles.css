@@ -5,7 +5,7 @@
   /* Dourado para texto: mesmo tom, escuro o bastante para ler (contraste 4,5:1 ou mais). */
   --gold-text: #8a6420;
   --paper: #f5f2eb;
-  --muted: #6f7780;
+  --muted: #5f6670;
   --card: #ffffff;
   --line: #e8e2d6;
   --text: var(--ink);
@@ -491,3 +491,9 @@ a.primary { background: var(--ink); color: #fff; font-size: 14px; font-weight: 6
 .player-desc { max-width: 900px; padding: 12px 0 0; }
 .video-page .video-desc summary { color: #d9ad66; }
 .video-page .video-desc p { color: #d6dbe1; }
+
+/* Celular: a lista de abas rola junto com o "+"; item ativo da barra de baixo com contraste no fundo claro. */
+.tab-list { display: flex; gap: 8px; }
+@media (max-width: 760px) {
+  .nav-item.active { color: var(--gold-text); }
+}

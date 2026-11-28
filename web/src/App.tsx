@@ -203,10 +203,12 @@ export function App() {
         <main class="content">
           {section === 'aba' && currentTab && (
             <>
-              <div class="tab-strip" role="tablist" aria-label="Abas">
-                {tabs.map((t) => (
-                  <a key={t.id} role="tab" href={`#/aba/${t.id}`} aria-selected={t.id === currentTab.id} class={t.id === currentTab.id ? 'chip active' : 'chip'}>{t.name}</a>
-                ))}
+              <div class="tab-strip">
+                <div class="tab-list" role="tablist" aria-label="Abas">
+                  {tabs.map((t) => (
+                    <a key={t.id} role="tab" href={`#/aba/${t.id}`} aria-selected={t.id === currentTab.id} class={t.id === currentTab.id ? 'chip active' : 'chip'}>{t.name}</a>
+                  ))}
+                </div>
                 <button type="button" class="chip" onClick={newTab} aria-label="Nova aba">＋</button>
               </div>
               {isVideoTab(currentTab) ? <VideoTab key={currentTab.id} tab={currentTab} /> : <Library key={currentTab.id} tab={currentTab} />}
