@@ -234,7 +234,7 @@ function TextBook({ item: initial, content, initialPrefs }: { item: LibraryItem;
       sync={{ name: initial.name, size: initial.fileSize, tab: initial.tab, format: initial.format, openedAt: initial.openedAt, pageCount: 0 }}
       readingSeconds={initial.readingSeconds}
       menu={[
-        [prefs.paged ? 'Modo: rolagem contínua' : 'Modo: páginas (setas, roda do mouse ou clique duplo na borda)', () => changePrefs({ paged: !prefs.paged })],
+        [prefs.paged ? 'Modo: rolagem contínua' : 'Modo: páginas (setas ou clique duplo na borda)', () => changePrefs({ paged: !prefs.paged })],
         ['Letra menor', () => textSize(-1)],
         ['Letra maior', () => textSize(1)],
         ['Cor da página…', () => chooseTheme(prefs, changePrefs)]
@@ -308,7 +308,7 @@ function ReflowBookView({ item: initial, book, initialPrefs }: { item: LibraryIt
       readingSeconds={initial.readingSeconds}
       menu={[
         ['Sumário', contents],
-        [prefs.paged ? 'Modo: rolagem contínua' : 'Modo: páginas (setas, roda do mouse ou clique duplo na borda)', () => changePrefs({ paged: !prefs.paged })],
+        [prefs.paged ? 'Modo: rolagem contínua' : 'Modo: páginas (setas ou clique duplo na borda)', () => changePrefs({ paged: !prefs.paged })],
         ['Letra menor', () => textSize(-1)],
         ['Letra maior', () => textSize(1)],
         ['Cor da página…', () => chooseTheme(prefs, changePrefs)]

@@ -223,28 +223,14 @@ export function PageReader({ source, paged, sideLock, comfort, start, onPage, ha
     return () => el.removeEventListener('scroll', onScroll)
   }, [paged, page, zoom])
 
-  // Roda do mouse: Ctrl = zoom; modo páginas sem zoom = vira; com zoom, nas pontas passa de página.
-  const wheel = useRef({ acc: 0, last: 0 })
+  // Roda do mouse: Ctrl = zoom; sem Ctrl, só rola (com zoom, dentro da página, parando na borda).
+  // Nunca vira a página: isso fica com as setas, os botões e as bordas.
   useEffect(() => {
     const el = scroll.current!
     const onWheel = (e: WheelEvent) => {
       if (e.ctrlKey || e.metaKey) {
         e.preventDefault()
         zoomTo(zoom * Math.exp(-e.deltaY * 0.0025), e.clientX, e.clientY)
-        return
-      }
-      if (!paged) return
-      const atTop = el.scrollTop <= 0
-      const atBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 1
-      const free = zoom <= 1.01 || (e.deltaY > 0 && atBottom) || (e.deltaY < 0 && atTop)
-      if (!free || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return
-      e.preventDefault()
-      wheel.current.acc += e.deltaY
-      const now = performance.now()
-      if (Math.abs(wheel.current.acc) >= 40 && now - wheel.current.last > 300) {
-        turn(wheel.current.acc > 0 ? 1 : -1)
-        wheel.current.acc = 0
-        wheel.current.last = now
       }
     }
     el.addEventListener('wheel', onWheel, { passive: false })

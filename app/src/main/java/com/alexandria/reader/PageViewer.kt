@@ -631,6 +631,13 @@ internal fun askPage(context: android.app.Activity, count: Int, current: Int, go
  * normal e, com zoom, o dedo arrasta a coluna para os lados. Depois do zoom, as páginas visíveis
  * são desenhadas de novo na resolução nova.
  */
+/**
+ * Se a página precisa ser desenhada (de novo): sem bitmap, ou desenhada para uma largura bem menor
+ * que a de agora (o zoom aumentou). [drawnFor]: a largura pedida quando o bitmap foi feito.
+ */
+internal fun needsRender(hasBitmap: Boolean, drawnFor: Int?, wanted: Int): Boolean =
+    !hasBitmap || drawnFor == null || drawnFor < wanted * 0.85f
+
 class PageScrollViewer(host: ReaderHost, private val openSource: (LibraryItem) -> PageSource, private val kind: String) : BookViewer(host) {
     private var source: PageSource? = null // só tocado na thread de fundo
     private var count = 0
@@ -638,6 +645,13 @@ class PageScrollViewer(host: ReaderHost, private val openSource: (LibraryItem) -
     private var defaultAspect = 1.414f
     /** Largura (em pixels) em que cada página está sendo desenhada agora. */
     private val inFlight = HashMap<Int, Int>()
+    /**
+     * Largura pedida quando o bitmap guardado de cada página foi desenhado. O bitmap pode sair mais
+     * estreito que o pedido (imagem do quadrinho menor que a tela, redução para caber na memória), então
+     * é isto, e não a largura do bitmap, que diz se precisa desenhar de novo. Comparar com a largura do
+     * bitmap fazia essas páginas serem redesenhadas sem parar (as páginas piscavam).
+     */
+    private val drawnAt = HashMap<Int, Int>()
     @Volatile
     private var visibleRange = 0..0
     private var zoom = 1f
@@ -671,7 +685,7 @@ class PageScrollViewer(host: ReaderHost, private val openSource: (LibraryItem) -
             view.setImageBitmap(bitmap)
             // Sem bitmap, ou com um mais "borrado" que o zoom atual pede: desenha de novo.
             val wanted = renderWidth(width)
-            if (bitmap == null || bitmap.width < wanted * 0.85f) request(position, wanted)
+            if (needsRender(bitmap != null, drawnAt[position], wanted)) request(position, wanted)
             return view
         }
     }
@@ -826,7 +840,10 @@ class PageScrollViewer(host: ReaderHost, private val openSource: (LibraryItem) -
                 if (result == null) return@onUi
                 val changed = aspects[index] != result.first
                 aspects[index] = result.first
-                result.second?.let { bitmaps.put(index, it.bitmap) }
+                result.second?.let {
+                    bitmaps.put(index, it.bitmap)
+                    drawnAt[index] = width
+                }
                 if (changed || index in list.firstVisiblePosition..list.lastVisiblePosition) adapter.notifyDataSetChanged()
             }
         }

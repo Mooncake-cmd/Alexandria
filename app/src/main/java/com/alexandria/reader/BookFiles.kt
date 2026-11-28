@@ -127,8 +127,24 @@ object BookFiles {
     /** Marca que já se tentou gerar a capa e não deu (formato sem capa ou arquivo inválido). */
     private fun noCoverMarker(context: Context, id: Long) = File(coversDir(context), "$id.none")
 
-    fun coverAttempted(context: Context, id: Long) =
-        coverFile(context, id).exists() || noCoverMarker(context, id).exists()
+    fun coverAttempted(context: Context, id: Long): Boolean {
+        retryFailedCoversOnce(context)
+        return coverFile(context, id).exists() || noCoverMarker(context, id).exists()
+    }
+
+    /**
+     * A geração de capas melhorou (v2: .cbz que na verdade é RAR): as que não deram são tentadas de
+     * novo uma vez.
+     */
+    @Volatile private var retriedCovers = false
+    private fun retryFailedCoversOnce(context: Context) {
+        if (retriedCovers) return
+        retriedCovers = true
+        val done = File(coversDir(context), "retry-v2")
+        if (done.exists()) return
+        coversDir(context).listFiles()?.filter { it.name.endsWith(".none") }?.forEach { it.delete() }
+        done.createNewFile()
+    }
 
     /** Lê os primeiros bytes do documento, para reconhecer o tipo real (ex.: CBR que é ZIP). */
     fun header(context: Context, uri: Uri, size: Int = 8): ByteArray =
@@ -186,11 +202,12 @@ object BookFiles {
     /** Pasta onde as páginas de um CBR em RAR são extraídas sob demanda. */
     fun rarPagesDir(context: Context, id: Long) = File(booksDir(context), "$id.pages")
 
-    /** Fonte de páginas de um quadrinho CBR: ZIP disfarçado ou RAR de verdade (pelo EraComic). */
+    private fun isZip(file: File) = looksLikeZip(file.inputStream().use { input -> ByteArray(4).also { input.read(it) } })
+
+    /** Fonte de páginas de um quadrinho (.cbz ou .cbr): ZIP ou RAR (pelo EraComic), pelo conteúdo. */
     fun comicSource(context: Context, item: LibraryItem): PageSource {
         val file = localCopy(context, item)
-        val header = file.inputStream().use { input -> ByteArray(4).also { input.read(it) } }
-        if (looksLikeZip(header)) return ComicSource(ZipFile(file))
+        if (isZip(file)) return ComicSource(ZipFile(file))
         return RarComicSource(OreEngine.start(context, "eracomic"), file, rarPagesDir(context, item.id))
     }
 
@@ -216,21 +233,22 @@ object BookFiles {
     }
 
     /**
-     * Gera e guarda a capa (PDF: primeira página; CBZ: primeira imagem; EPUB: a capa declarada).
+     * Gera e guarda a capa (PDF: primeira página; quadrinho: primeira imagem; EPUB: a capa declarada).
      * Roda em thread de fundo. Também conta páginas/capítulos para o cartão da biblioteca.
      */
     fun prepare(context: Context, database: LibraryDatabase, item: LibraryItem) {
         val cover = try {
             when (item.format) {
                 "pdf" -> pdfCover(context, item, database)
-                "cbz" -> zipCover(context, item, database) { zip ->
+                // Quadrinho pelo conteúdo, não pela extensão: muitos .cbz são RAR (e .cbr, ZIP).
+                "cbz", "cbr" -> if (isZip(localCopy(context, item))) zipCover(context, item, database) { zip ->
                     val pages = ComicArchive.pageNames(zip)
                     database.updatePageCount(item.id, pages.size)
                     pages.firstOrNull()
-                }
+                } else pageCover(database, item, comicSource(context, item))
                 "epub" -> epubCover(context, item, database, localCopy(context, item))
                 "mobi" -> epubCover(context, item, database, mobiAsEpub(context, item))
-                "djvu", "cbr" -> pageCover(database, item, if (item.format == "djvu") djvuSource(context, item) else comicSource(context, item))
+                "djvu" -> pageCover(database, item, djvuSource(context, item))
                 else -> null
             }
         } catch (e: Exception) {

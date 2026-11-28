@@ -3,6 +3,12 @@
 Cada seção vira o texto da Release no GitHub e aparece no aviso de atualização do app.
 A versão mais nova fica em cima.
 
+## 0.29.1
+- Site: PDFs voltam a mostrar o texto no Chrome 109 (Windows 7). As páginas ficavam em branco porque a biblioteca de PDF usa um recurso que só existe a partir do Chrome 114; o site agora traz esse recurso. As capas que não tinham saído são geradas de novo.
+- Quadrinhos .cbz que na verdade são RAR (comum em arquivos baixados): o formato agora é reconhecido pelo conteúdo do arquivo, não pela extensão. No site eles abrem (antes dava "Arquivo ZIP inválido") e, no app e no site, ganham miniatura.
+- App: as páginas de quadrinhos não piscam mais no modo rolagem. Páginas com imagem menor que a tela eram redesenhadas sem parar.
+- Site: a roda do mouse só rola, nunca troca de página ou capítulo. No modo páginas, vire pelas setas do teclado, pelos botões ou com clique duplo na borda. Ctrl + roda continua mudando a letra ou o zoom.
+
 ## 0.29.0
 - Ícone discreto da nuvem no cabeçalho (app e site): ☁✓ quando as mudanças foram enviadas, ☁↑ enquanto envia e ☁! se não deu para enviar. Toque nele para ver a hora do último envio ou o erro. Vale para a posição de leitura (livros, filmes e cursos), a organização da biblioteca e os livros enviados para a nuvem.
 

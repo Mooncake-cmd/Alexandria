@@ -48,7 +48,12 @@ function imageSource(names: string[], load: (name: string) => Promise<Blob>, clo
   }
 }
 
+/**
+ * CBZ. Muitos .cbz baixados são RAR com a extensão trocada: o formato vale pelo conteúdo do arquivo
+ * (um ZIP começa com "PK"), não pelo nome.
+ */
 export async function openCbz(file: Blob): Promise<PageSource> {
+  if (!looksLikeZip(new Uint8Array(await file.slice(0, 4).arrayBuffer()))) return openRar(file)
   const zip = await ZipArchive.open(file)
   const names = comicPageNames(zip.names())
   return imageSource(names, async (name) => new Blob([await zip.bytes(name)], { type: typeOf(name) }), () => {})
@@ -57,6 +62,10 @@ export async function openCbz(file: Blob): Promise<PageSource> {
 /** CBR: RAR 4/5 pelo libarchive.js (WebAssembly); CBR que é ZIP por dentro abre como CBZ. */
 export async function openCbr(file: Blob): Promise<PageSource> {
   if (looksLikeZip(new Uint8Array(await file.slice(0, 4).arrayBuffer()))) return openCbz(file)
+  return openRar(file)
+}
+
+async function openRar(file: Blob): Promise<PageSource> {
   const { Archive } = await import('libarchive.js')
   Archive.init({ workerUrl: `${import.meta.env.BASE_URL}vendor/libarchive/worker-bundle.js` })
   const archive = await Archive.open(file instanceof File ? file : new File([file], 'livro.cbr'))

@@ -299,11 +299,11 @@ export function TextReader({ content, paged, textSize, comfort, start, onPositio
     return () => window.removeEventListener('keydown', onKey)
   }, [paged, textSize, turn, restore])
 
-  // Roda do mouse: no modo páginas vira a página; Ctrl + roda muda a letra.
+  // Roda do mouse: só rola (nunca vira a página: no modo páginas, a página cabe na tela e a roda
+  // não faz nada; páginas e capítulos mudam pelas setas, botões e bordas). Ctrl + roda muda a letra.
   useEffect(() => {
     const s = el()
     let accumulated = 0
-    let lastTurn = 0
     const onWheel = (e: WheelEvent) => {
       if (e.ctrlKey || e.metaKey) {
         e.preventDefault()
@@ -314,19 +314,12 @@ export function TextReader({ content, paged, textSize, comfort, start, onPositio
         }
         return
       }
-      if (!paged) return
-      e.preventDefault()
-      accumulated += e.deltaY
-      const now = performance.now()
-      if (Math.abs(accumulated) >= 40 && now - lastTurn > 280) {
-        turn(accumulated > 0 ? 1 : -1)
-        accumulated = 0
-        lastTurn = now
-      }
+      // No modo páginas, rolar tiraria o texto do encaixe das colunas.
+      if (paged) e.preventDefault()
     }
     s.addEventListener('wheel', onWheel, { passive: false })
     return () => s.removeEventListener('wheel', onWheel)
-  }, [paged, textSize, turn])
+  }, [paged, textSize])
 
   blocks.current.length = content.chunks.length
   const theme = THEMES[comfort.theme]

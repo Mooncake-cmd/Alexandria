@@ -80,4 +80,18 @@ class BookHelpersTest {
         assertEquals(EpubViewer.Route.BLOCK, EpubViewer.route("file:///data/data/x"))
         assertEquals(EpubViewer.Route.BLOCK, EpubViewer.route("content://x/y"))
     }
+
+    @Test
+    fun pageIsRedrawnOnlyWhenMissingOrZoomedIn() {
+        // Sem bitmap: desenha.
+        assertTrue(needsRender(false, null, 1080))
+        // Quadrinho com imagem menor que a tela (bitmap estreito), pedido na mesma largura: não redesenha
+        // (redesenhar sem parar fazia as páginas piscarem).
+        assertEquals(false, needsRender(true, 1080, 1080))
+        assertEquals(false, needsRender(true, 1080, 1200))
+        // Zoom aumentou bastante: desenha mais nítido.
+        assertTrue(needsRender(true, 1080, 2160))
+        // Bitmap de origem desconhecida: desenha de novo.
+        assertTrue(needsRender(true, null, 1080))
+    }
 }

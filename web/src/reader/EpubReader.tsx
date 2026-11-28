@@ -252,7 +252,7 @@ export function EpubReader({ book, paged, textSize, comfort, start, onPosition, 
       turn(next ? 1 : -1)
     }
   }
-  const wheel = useRef({ accumulated: 0, last: 0 })
+  const wheel = useRef({ accumulated: 0 })
   const onWheel = (e: WheelEvent) => {
     if (e.ctrlKey || e.metaKey) {
       e.preventDefault()
@@ -263,15 +263,9 @@ export function EpubReader({ book, paged, textSize, comfort, start, onPosition, 
       }
       return
     }
-    if (!paged) return
-    e.preventDefault()
-    wheel.current.accumulated += e.deltaY
-    const now = performance.now()
-    if (Math.abs(wheel.current.accumulated) >= 40 && now - wheel.current.last > 280) {
-      turn(wheel.current.accumulated > 0 ? 1 : -1)
-      wheel.current.accumulated = 0
-      wheel.current.last = now
-    }
+    // Só rola, nunca vira a página nem o capítulo. No modo páginas a página cabe na tela: a roda não
+    // faz nada (rolar tiraria o texto do encaixe das colunas).
+    if (paged) e.preventDefault()
   }
   /** Segue um link do livro: nota em janela, pulo no capítulo ou outro capítulo (com "Voltar"). */
   const followLink = async (hit: LinkHit) => {

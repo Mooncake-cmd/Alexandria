@@ -80,9 +80,10 @@ export function registerCoverMaker(format: string, maker: (file: Blob, item: Lib
 let running = false
 /**
  * Livros cuja capa já foi tentada. A versão no nome refaz as tentativas uma vez quando a geração
- * melhora (v2: PDF em navegadores mais antigos, como o Chrome 109 do Windows 7).
+ * melhora (v2: PDF em navegadores mais antigos, como o Chrome 109 do Windows 7; v3: PDF no Chrome 109
+ * de novo e .cbz que na verdade é RAR).
  */
-const ATTEMPTED = 'coverAttempted.v2'
+const ATTEMPTED = 'coverAttempted.v3'
 
 /** Gera, em segundo plano, as capas que faltam (uma tentativa por livro, como o app). */
 export async function ensureCovers(items: LibraryItem[]) {
