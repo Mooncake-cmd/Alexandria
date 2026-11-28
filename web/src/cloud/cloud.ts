@@ -8,6 +8,7 @@ import { bookKey, DEVICE, pullPosition as pullFromGitHub, pushPosition as pushTo
 import { copyCloud, downloadBook, listCloudBooks, listVideos, pullPositionFrom, pushPositionTo, readPositions, uploadBook, removeCloudBook, type CloudBook, type CloudVideo, type SponsoredItem, type TgApi } from './telegramCloud'
 import type { CloudChat, CloudTarget, VideoSource } from './gramApi'
 import { BlockReader } from './blockReader'
+import { sendingFinished, sendingStarted } from './status'
 import type { Topic } from '../core/playlists'
 import { MAIN_TAB, tabOf } from '../core/tabs'
 import { tabById } from '../storage/tabs'
@@ -179,11 +180,25 @@ let positionQueue: Promise<unknown> = Promise.resolve()
 export function pushPosition(name: string, size: number, entry: SyncEntry, keepalive = false, tab?: string): Promise<void> {
   const run = async () => {
     const provider = await syncProvider()
-    if (provider === 'github') return pushToGitHub(name, size, entry, keepalive)
+    if (provider === 'github') {
+      sendingStarted()
+      await pushToGitHub(name, size, entry, keepalive)
+      // O GitHub guarda o erro (token recusado) em Ajustes; aqui só termina o envio.
+      return sendingFinished((await syncSettings())?.error ?? undefined)
+    }
     if (provider !== 'telegram' || size <= 0) return
     try {
       const api = await apiOfTab(tab)
-      if (api) await limited(pushPositionTo(api, await bookKey(name, size), entry))
+      if (api) {
+        sendingStarted()
+        try {
+          await limited(pushPositionTo(api, await bookKey(name, size), entry))
+          sendingFinished()
+        } catch (e) {
+          sendingFinished(e)
+          throw e
+        }
+      }
     } catch (e) {
       await rememberTelegramError(e)
     }
@@ -239,10 +254,16 @@ export function sendToCloud(item: LibraryItem, displayName: string): Promise<{ e
     const file = await bookFile(item.id)
     if (!file) throw new Error('O arquivo deste livro não está guardado neste navegador.')
     setActivity({ label: `Enviando "${displayName}"`, fraction: 0 })
+    sendingStarted()
+    let failure: unknown
     try {
       const { existed } = await uploadBook(api, item.name, item.format, new Uint8Array(await file.arrayBuffer()), (f) => setActivity({ label: `Enviando "${displayName}"`, fraction: f }))
       return { existed }
+    } catch (e) {
+      failure = e
+      throw e
     } finally {
+      sendingFinished(failure)
       setActivity(null)
     }
   })
@@ -331,7 +352,16 @@ export function pushVideoPosition(tab: string, name: string, size: number, entry
   const run = async () => {
     try {
       const api = await apiOfTab(tab)
-      if (api) await limited(pushPositionTo(api, await bookKey(name, size), entry))
+      if (api) {
+        sendingStarted()
+        try {
+          await limited(pushPositionTo(api, await bookKey(name, size), entry))
+          sendingFinished()
+        } catch (e) {
+          sendingFinished(e)
+          throw e
+        }
+      }
     } catch (e) {
       await rememberTelegramError(e)
     }

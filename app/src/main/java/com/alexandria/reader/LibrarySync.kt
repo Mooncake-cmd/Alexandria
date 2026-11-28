@@ -174,7 +174,10 @@ object LibrarySync {
      * tira um livro deste aparelho (com as cópias); [done] recebe se algo mudou aqui.
      */
     fun syncNow(context: Context, db: LibraryDatabase, remove: (LibraryItem) -> Unit, done: (Boolean) -> Unit = {}) {
-        if (!TelegramCloud.connected(context)) return done(false)
+        if (!TelegramCloud.connected(context)) {
+            CloudStatus.off()
+            return done(false)
+        }
         // Uma rodada sem resposta há mais de 2 minutos (conexão perdida) não trava as próximas.
         if (running && System.currentTimeMillis() - startedAt < 120_000) {
             again = true
@@ -182,11 +185,13 @@ object LibrarySync {
         }
         running = true
         startedAt = System.currentTimeMillis()
+        CloudStatus.started()
         val app = context.applicationContext
         TelegramCloud.readConfig(context) { result ->
             val remote = result.getOrNull()
             if (remote == null) {
                 running = false
+                CloudStatus.finished(result.exceptionOrNull() ?: IllegalStateException("sem resposta"))
                 return@readConfig done(false)
             }
             val p = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -218,19 +223,20 @@ object LibrarySync {
                 applying = false
             }
             val changedHere = plan.tabs != null || plan.update.isNotEmpty() || plan.remove.isNotEmpty()
-            val finish = { saved: Doc ->
+            val finish = { saved: Doc, error: Throwable? ->
                 val after = snapshot(db).first.keys
                 p.edit().putString("doc", serialize(saved)).putString("keys", JSONArray(after.toList()).toString())
                     .putString("tabs", JSONArray(AppTabs.all(app).map { it.id }).toString()).putBoolean("seeded", true).putInt("version", VERSION).apply()
                 running = false
+                CloudStatus.finished(error)
                 done(changedHere)
                 if (again) {
                     again = false
                     main.post { syncNow(app, db, remove) }
                 }
             }
-            if (serialize(merged) == serialize(remote)) finish(merged)
-            else TelegramCloud.writeConfig(app, merged) { written -> finish(written.getOrDefault(merged)) }
+            if (serialize(merged) == serialize(remote)) finish(merged, null)
+            else TelegramCloud.writeConfig(app, merged) { written -> finish(written.getOrDefault(merged), written.exceptionOrNull()) }
         }
     }
 

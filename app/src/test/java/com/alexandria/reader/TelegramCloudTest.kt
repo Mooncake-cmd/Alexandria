@@ -483,4 +483,26 @@ class TelegramCloudTest {
         // Motor antigo (sem título): vale o nome.
         assertEquals("x.mp4", CloudVideo.from(JSONObject().put("messageId", 1).put("name", "x.mp4")).title)
     }
+
+    @Test
+    fun cloudStatusFollowsTheSends() {
+        login()
+        CloudStatus.off()
+        val entry = SyncEntry("epub", 21, 2100, 30, 1_700_000_000_000, "celular")
+        TelegramCloud.pushPosition(context, null, "k", entry)
+        assertEquals(CloudStatus.State.OK, CloudStatus.state)
+        assertEquals("☁✓", CloudStatus.describe().first)
+        context.getSharedPreferences("telegram", Context.MODE_PRIVATE).edit().putString("session", "VENCIDA").commit()
+        TelegramCloud.pushPosition(context, null, "k", entry)
+        assertEquals(CloudStatus.State.ERROR, CloudStatus.state)
+        assertTrue(CloudStatus.describe().second.contains("Sem sessão."))
+        // Dois envios: "enviando" até o segundo terminar.
+        CloudStatus.started()
+        CloudStatus.started()
+        CloudStatus.finished()
+        assertEquals(CloudStatus.State.SENDING, CloudStatus.state)
+        CloudStatus.finished()
+        assertEquals(CloudStatus.State.OK, CloudStatus.state)
+        CloudStatus.off()
+    }
 }

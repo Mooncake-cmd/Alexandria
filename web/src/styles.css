@@ -497,3 +497,14 @@ a.primary { background: var(--ink); color: #fff; font-size: 14px; font-weight: 6
 @media (max-width: 760px) {
   .nav-item.active { color: var(--gold-text); }
 }
+
+/* Ícone discreto da nuvem no cabeçalho (enviado, enviando, erro). */
+.header { position: relative; }
+.cloud-indicator { position: absolute; top: 14px; right: 18px; display: inline-flex; align-items: baseline; gap: 1px; background: none; border: 0; padding: 6px 8px; min-width: 44px; min-height: 44px; justify-content: center; align-items: center; color: rgba(255, 255, 255, 0.72); font-size: 18px; cursor: pointer; border-radius: 10px; }
+.cloud-indicator:hover { background: rgba(255, 255, 255, 0.08); color: #fff; }
+.cloud-indicator .mark { font-size: 11px; font-weight: 700; margin-left: 1px; }
+.cloud-indicator.ok .mark { color: #9fd3a6; }
+.cloud-indicator.sending .mark { color: #d9ad66; animation: cloud-pulse 1.2s ease-in-out infinite; }
+.cloud-indicator.error .mark { color: #ffb4a8; }
+@keyframes cloud-pulse { 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { .cloud-indicator.sending .mark { animation: none; } }

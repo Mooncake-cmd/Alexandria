@@ -1,6 +1,6 @@
 # Alexandria — projeto Android
 
-**Versão:** 0.28.1  
+**Versão:** 0.29.0  
 **Pacote:** `com.alexandria.reader`  
 **Plataforma:** Android 6.0 ou superior (API 23+)  
 **Idioma da interface:** Português (Brasil)
@@ -227,6 +227,9 @@ Em todos os formatos:
 - Cada aparelho guarda o último documento combinado e a lista dos livros que tinha: o que sumiu daqui foi removido
   aqui (vai como remoção para os outros). Na primeira sincronização e para livros que acabaram de chegar (baixados da
   nuvem), vale a organização que já está na nuvem. O espelho não vai para o backup do site.
+- **Ícone da nuvem** (0.29): no cabeçalho, ☁✓ (tudo enviado), ☁↑ (enviando) ou ☁! (erro), com a hora ou o erro ao
+  tocar. Conta os envios em andamento (posições, organização, livros) e só mostra "enviado" quando todos terminam;
+  some sem nuvem ligada. Site: `cloud/status.ts`; app: `CloudStatus.kt`.
 - Fora da sincronização: o arquivo de cada livro (cada aparelho tem a sua cópia), "Liberar espaço", notas,
   marcadores, glossário e tempo de leitura.
 

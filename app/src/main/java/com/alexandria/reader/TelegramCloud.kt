@@ -411,7 +411,11 @@ object TelegramCloud {
         val app = context.applicationContext
         val o = JSONObject().put("format", entry.format).put("position", entry.position).put("exact", entry.exact)
             .put("pageCount", entry.pageCount).put("updated", entry.updated).put("device", entry.device)
-        call(context, "pushPosition", JSONObject().put("key", key).put("entry", o), chat = chat) { r -> remember(app, "push", r.exceptionOrNull()) }
+        CloudStatus.started()
+        call(context, "pushPosition", JSONObject().put("key", key).put("entry", o), chat = chat) { r ->
+            remember(app, "push", r.exceptionOrNull())
+            CloudStatus.finished(r.exceptionOrNull())
+        }
     }
 
     /** Última gravação/leitura da posição, para Ajustes mostrar se a nuvem está respondendo. */

@@ -61,6 +61,7 @@ class MainActivity : Activity() {
         pendingCoverId = savedInstanceState?.getLong(KEY_PENDING_COVER) ?: 0L
         showSection(section)
         TelegramCloud.addListener(configListener)
+        CloudStatus.addListener(cloudStatusListener)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -163,6 +164,7 @@ class MainActivity : Activity() {
     override fun onDestroy() {
         destroyed = true
         TelegramCloud.removeListener(configListener)
+        CloudStatus.removeListener(cloudStatusListener)
         syncHandler.removeCallbacks(syncSoon)
         background.shutdownNow()
         database.close()
@@ -223,7 +225,20 @@ class MainActivity : Activity() {
             setPadding(dp(22), dp(24), dp(22), dp(20))
             setBackgroundColor(ink)
         }
-        header.addView(label("ALEXANDRIA", 12f, gold, true))
+        header.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(label("ALEXANDRIA", 12f, gold, true), LinearLayout.LayoutParams(0, -2, 1f))
+            // Ícone discreto da nuvem: ☁✓ enviado, ☁↑ enviando, ☁! erro (some sem nuvem ligada).
+            cloudIcon = label("", 14f, Color.rgb(202, 207, 214)).apply {
+                gravity = Gravity.CENTER
+                minWidth = dp(44)
+                minHeight = dp(32)
+                setOnClickListener { CloudStatus.describe().second.takeIf { it.isNotEmpty() }?.let { Toast.makeText(this@MainActivity, it, Toast.LENGTH_LONG).show() } }
+            }
+            addView(cloudIcon)
+        })
+        updateCloudIcon()
         header.addView(label("Sua biblioteca pessoal", 24f, Color.WHITE, true).apply {
             setPadding(0, dp(7), 0, dp(3))
         })
@@ -699,7 +714,9 @@ class MainActivity : Activity() {
                     Toast.makeText(this, "Não foi possível ler o arquivo deste livro.", Toast.LENGTH_LONG).show()
                     return@runOnUiThread
                 }
+                CloudStatus.started()
                 TelegramCloud.upload(this, AppTabs.cloudOf(this, entry.tab).second, entry.name, entry.format, file, progress) { result ->
+                    CloudStatus.finished(result.exceptionOrNull())
                     dialog.dismiss()
                     if (destroyed) return@upload
                     result.onSuccess { existed ->
@@ -1124,6 +1141,24 @@ class MainActivity : Activity() {
             BookFiles.delete(applicationContext, entry.id)
             owned?.delete() // cópia recebida de outro app: o arquivo é do Alexandria
         }
+    }
+
+    // ---------- ícone da nuvem no cabeçalho ----------
+
+    private var cloudIcon: TextView? = null
+    private val cloudStatusListener: () -> Unit = { if (!destroyed) updateCloudIcon() }
+
+    private fun updateCloudIcon() {
+        val icon = cloudIcon ?: return
+        val (mark, text) = CloudStatus.describe()
+        icon.text = mark
+        icon.contentDescription = text
+        icon.visibility = if (mark.isEmpty()) View.GONE else View.VISIBLE
+        icon.setTextColor(when (CloudStatus.state) {
+            CloudStatus.State.ERROR -> Color.rgb(255, 180, 168)
+            CloudStatus.State.SENDING -> Color.rgb(217, 173, 102)
+            else -> Color.rgb(202, 207, 214)
+        })
     }
 
     // ---------- sincronização da organização entre aparelhos ----------

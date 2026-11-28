@@ -15,6 +15,7 @@ import { MAIN_TAB, isVideoTab, type AppTab } from './core/tabs'
 import { getTabs, onTabsChange } from './storage/tabs'
 import { newTab } from './screens/tabActions'
 import { startSiteSync } from './cloud/siteSync'
+import { CloudIndicator } from './ui/CloudIndicator'
 import type { IconName } from './ui/icons'
 
 const tabIcon = (tab: AppTab): IconName => (tab.type === 'filmes' ? 'film' : tab.type === 'cursos' ? 'course' : 'library')
@@ -196,6 +197,7 @@ export function App() {
       </nav>
       <div class="main">
         <header class="header">
+          <CloudIndicator />
           <p class="kicker">ALEXANDRIA</p>
           <h1>Sua biblioteca pessoal</h1>
           <p class="subtitle">Um espaço para suas leituras.</p>

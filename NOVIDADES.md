@@ -3,6 +3,9 @@
 Cada seção vira o texto da Release no GitHub e aparece no aviso de atualização do app.
 A versão mais nova fica em cima.
 
+## 0.29.0
+- Ícone discreto da nuvem no cabeçalho (app e site): ☁✓ quando as mudanças foram enviadas, ☁↑ enquanto envia e ☁! se não deu para enviar. Toque nele para ver a hora do último envio ou o erro. Vale para a posição de leitura (livros, filmes e cursos), a organização da biblioteca e os livros enviados para a nuvem.
+
 ## 0.28.1
 - Corrige a posição de leitura que não passava do celular para o computador: na primeira sincronização, cada aparelho podia ficar com a aba Livros ligada a um lugar diferente (grupo num, Mensagens salvas no outro). Agora a aba com grupo vale nos dois, e os aparelhos refazem a primeira sincronização uma vez.
 - Ao abrir um livro, a posição é procurada no grupo da aba e nas Mensagens salvas, e vale a mais recente.

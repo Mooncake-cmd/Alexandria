@@ -10,6 +10,7 @@ import { getTabs, onTabsChange, saveTabs } from '../storage/tabs'
 import { bookKey } from '../storage/sync'
 import { readConfig, writeConfig } from './telegramCloud'
 import { savedApi, telegramSettings, watchConfigChanges } from './cloud'
+import { cloudOff, sendingFinished, sendingStarted } from './status'
 
 interface Mirror {
   doc: SyncDoc
@@ -47,9 +48,17 @@ export function syncNow(): Promise<void> {
   }
   running = (async () => {
     try {
+      if (!(await telegramSettings())?.session) return cloudOff()
       do {
         again = false
-        await round()
+        sendingStarted()
+        try {
+          await round()
+          sendingFinished()
+        } catch (e) {
+          sendingFinished(e)
+          throw e
+        }
       } while (again)
     } catch (e) {
       console.warn('Sincronização da biblioteca:', e)

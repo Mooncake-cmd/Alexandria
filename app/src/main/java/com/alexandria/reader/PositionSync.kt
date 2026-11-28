@@ -275,12 +275,15 @@ object PositionSync {
         }
         val s = settings(context) ?: return
         val app = context.applicationContext
+        CloudStatus.started()
         executor.execute {
             try {
                 clientFactory(s.token).push(s.gistId, SyncData.key(name, size), entry)
                 ok(app)
+                CloudStatus.finished()
             } catch (e: Exception) {
                 fail(app, e)
+                CloudStatus.finished(e)
             }
         }
     }
