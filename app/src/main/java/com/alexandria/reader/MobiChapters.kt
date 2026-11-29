@@ -47,7 +47,7 @@ object MobiChapters {
     /** Links internos (#âncora) que foram parar em outro pedaço passam a apontar para o arquivo certo. */
     fun relink(pieces: List<String>, fileName: String): List<String> {
         val owner = HashMap<String, Int>()
-        pieces.forEachIndexed { i, p -> idAttr.findAll(p).forEach { owner.putIfAbsent(it.groupValues[1], i) } }
+        pieces.forEachIndexed { i, p -> idAttr.findAll(p).forEach { owner.getOrPut(it.groupValues[1]) { i } } }
         return pieces.mapIndexed { i, p ->
             localHref.replace(p) { m ->
                 val target = owner[m.groupValues[3]]
@@ -131,7 +131,7 @@ object MobiChapters {
     /** Sumário: as entradas que já existiam apontam para o pedaço certo; sem sumário, um por título. */
     fun ncxWithPieces(ncx: String, name: String, pieces: List<String>): String {
         val owner = HashMap<String, Int>()
-        pieces.forEachIndexed { i, p -> idAttr.findAll(p).forEach { owner.putIfAbsent(it.groupValues[1], i) } }
+        pieces.forEachIndexed { i, p -> idAttr.findAll(p).forEach { owner.getOrPut(it.groupValues[1]) { i } } }
         val src = Regex("(?i)(\\ssrc\\s*=\\s*[\"'])${Regex.escape(name)}#([^\"']+)([\"'])")
         val relinked = src.replace(ncx) { m ->
             val target = owner[m.groupValues[2]] ?: 0
