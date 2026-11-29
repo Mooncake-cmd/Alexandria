@@ -11,7 +11,7 @@ import { itemOptions } from '../library/itemOptions'
 import { ensureCovers } from '../library/covers'
 import { toast } from '../ui/dialogs'
 import { Empty } from './Empty'
-import { readingDays } from '../storage/library'
+import { allReadingDays } from '../cloud/remoteStats'
 import { useLibraryData } from '../storage/useLibrary'
 import { STREAK_MIN_SECONDS, streakSummary, today } from '../core/days'
 import { formatReadingTime } from '../core/readingTime'
@@ -179,7 +179,7 @@ export function Library({ tab }: { tab: AppTab }) {
     return <BookCard key={item.id} item={item} cloud={!!key && inCloud.has(key)} onOpen={() => openBook(item)} onOptions={() => itemOptions(item, cloudExtra(item))} />
   }
 
-  const days = useLibraryData<Record<string, number>>(readingDays, {})
+  const days = useLibraryData<Record<string, number>>(allReadingDays, {})
   const streak = streakSummary(days, today())
   return (
     <>

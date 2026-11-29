@@ -288,6 +288,15 @@ export async function renameBookmark(id: number, name: string) {
   })
   changed()
 }
+/** Todos os marcadores (para a sincronização). */
+export const allBookmarks = () => transaction(['bookmarks'], 'readonly', (tx) => getAll<Bookmark>(tx, 'bookmarks'))
+/** Marcador que veio de outro aparelho (mantém nome e hora de criação). */
+export async function insertBookmark(itemId: number, name: string, position: number, createdAt: number) {
+  await transaction(['bookmarks'], 'readwrite', (tx) => put(tx, 'bookmarks', { itemId, name, position, createdAt }))
+  changed()
+}
+/** Avisa as telas que algo mudou sem passar por uma função daqui (ex.: tempo de outros aparelhos). */
+export const notifyLibraryChange = () => changed()
 export async function removeBookmark(id: number) {
   await transaction(['bookmarks'], 'readwrite', (tx) => del(tx, 'bookmarks', id))
   changed()

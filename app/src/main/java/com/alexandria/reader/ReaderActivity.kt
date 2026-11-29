@@ -106,7 +106,7 @@ class ReaderActivity : Activity(), ReaderHost {
         } else {
             showControls(true)
         }
-        bookSecondsAtOpen = item.readingSeconds
+        bookSecondsAtOpen = item.readingSeconds + LibrarySync.othersBook(this, item)
         clock = ReadingClock(pace = ReadingPrefs.pace(this, item.id))
         reloadGlossary()
         marks = database.bookmarksFor(item.id)

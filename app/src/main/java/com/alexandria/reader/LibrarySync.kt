@@ -14,7 +14,15 @@ import org.json.JSONObject
 object LibrarySync {
     data class Book(val name: String, val size: Long, val tab: String, val shelf: String, val finished: Boolean, val removed: Boolean, val updated: Long)
     data class Tab(val name: String, val type: String, val chat: CloudChat?, val order: Int, val deleted: Boolean, val updated: Long)
-    data class Doc(val tabs: Map<String, Tab>, val books: Map<String, Book>)
+    data class Doc(
+        val tabs: Map<String, Tab>,
+        val books: Map<String, Book>,
+        /** Marcadores e anotações (ver [DataSync]). */
+        val marks: Map<String, DataSync.Mark> = emptyMap(),
+        /** Tempo de leitura publicado por aparelho. */
+        val stats: Map<String, DataSync.Stats> = emptyMap(),
+        val resets: DataSync.Resets = DataSync.NO_RESETS
+    )
     data class Local(val name: String, val size: Long, val tab: String, val shelf: String, val finished: Boolean)
     data class Update(val key: String, val tab: String, val shelf: String, val finished: Boolean)
     data class Plan(val remove: List<String>, val update: List<Update>, val tabs: List<AppTab>?)
@@ -40,7 +48,7 @@ object LibrarySync {
                 books[key] = Book(it.optString("name"), it.optLong("size"), it.optString("tab", AppTabs.MAIN), it.optString("shelf"), it.optBoolean("finished"), it.optBoolean("removed"), it.optLong("updated"))
             }
         }
-        return Doc(tabs, books)
+        return Doc(tabs, books, DataSync.parseMarks(o.optJSONObject("marks")), DataSync.parseStats(o.optJSONObject("stats")), DataSync.parseResets(o.optJSONObject("resets")))
     }
 
     fun serialize(doc: Doc): String {
@@ -50,7 +58,8 @@ object LibrarySync {
         val books = JSONObject()
         for ((key, b) in doc.books.toSortedMap()) books.put(key, JSONObject().put("name", b.name).put("size", b.size).put("tab", b.tab).put("shelf", b.shelf)
             .put("finished", b.finished).put("removed", b.removed).put("updated", b.updated))
-        return JSONObject().put("format", "alexandria-config").put("version", 1).put("tabs", tabs).put("books", books).toString()
+        return JSONObject().put("format", "alexandria-config").put("version", 1).put("tabs", tabs).put("books", books)
+            .put("marks", DataSync.marksJson(doc.marks)).put("stats", DataSync.statsJson(doc.stats)).put("resets", DataSync.resetsJson(doc.resets)).toString()
     }
 
     /** Versão das regras da primeira sincronização (subir faz os aparelhos refazerem a primeira vez). */
@@ -65,7 +74,7 @@ object LibrarySync {
         for ((k, v) in b.tabs) if (tabs[k].let { it == null || v.updated > it.updated || (v.updated == it.updated && it.chat == null && v.chat != null) }) tabs[k] = v
         val books = LinkedHashMap(a.books)
         for ((k, v) in b.books) if (books[k].let { it == null || v.updated > it.updated }) books[k] = v
-        return Doc(tabs, books)
+        return Doc(tabs, books, DataSync.mergeMarks(a.marks, b.marks), DataSync.mergeStats(a.stats, b.stats), DataSync.mergeResets(a.resets, b.resets))
     }
 
     private fun same(e: Book, b: Local) = !e.removed && e.tab == b.tab && e.shelf == b.shelf && e.finished == b.finished
@@ -115,7 +124,7 @@ object LibrarySync {
                 changed = true
             }
         }
-        return Pair(Doc(outTabs, outBooks), changed)
+        return Pair(mirror.copy(tabs = outTabs, books = outBooks), changed)
     }
 
     /** O que mudar neste aparelho para ficar como o documento combinado. */
@@ -222,11 +231,16 @@ object LibrarySync {
             } finally {
                 applying = false
             }
-            val changedHere = plan.tabs != null || plan.update.isNotEmpty() || plan.remove.isNotEmpty()
+            val data = syncData(app, db, p, base, remote, merged)
+            val changedHere = plan.tabs != null || plan.update.isNotEmpty() || plan.remove.isNotEmpty() || data.changedHere
+            val final = data.doc
             val finish = { saved: Doc, error: Throwable? ->
                 val after = snapshot(db).first.keys
                 p.edit().putString("doc", serialize(saved)).putString("keys", JSONArray(after.toList()).toString())
-                    .putString("tabs", JSONArray(AppTabs.all(app).map { it.id }).toString()).putBoolean("seeded", true).putInt("version", VERSION).apply()
+                    .putString("tabs", JSONArray(AppTabs.all(app).map { it.id }).toString()).putBoolean("seeded", true).putInt("version", VERSION)
+                    .putString("marks", JSONArray(localMarks(db).keys.toList()).toString()).putBoolean("dataSeeded", true)
+                    .putString("appliedResets", DataSync.resetsJson(saved.resets).toString()).remove("pendingResets").apply()
+                othersCache = null
                 running = false
                 CloudStatus.finished(error)
                 done(changedHere)
@@ -235,9 +249,146 @@ object LibrarySync {
                     main.post { syncNow(app, db, remove) }
                 }
             }
-            if (serialize(merged) == serialize(remote)) finish(merged, null)
-            else TelegramCloud.writeConfig(app, merged) { written -> finish(written.getOrDefault(merged), written.exceptionOrNull()) }
+            if (serialize(final) == serialize(remote)) finish(final, null)
+            else TelegramCloud.writeConfig(app, final) { written -> finish(written.getOrDefault(final), written.exceptionOrNull()) }
         }
+    }
+
+    // ---------- marcadores, anotações e tempo (DataSync) ----------
+
+    private class DataResult(val doc: Doc, val changedHere: Boolean)
+
+    /** Marcadores e anotações deste aparelho, pela chave do livro. */
+    private fun localMarks(db: LibraryDatabase): Map<String, DataSync.LocalMark> {
+        val keys = db.all().filter { it.fileSize > 0 }.associate { it.id to SyncData.key(it.name, it.fileSize) }
+        val out = LinkedHashMap<String, DataSync.LocalMark>()
+        for (b in db.allBookmarks()) keys[b.itemId]?.let { key ->
+            DataSync.LocalMark(key, DataSync.BOOKMARK, b.name, "", "", b.position, b.createdAt).let { out[it.id] = it }
+        }
+        for (n in db.allNotes()) keys[n.itemId]?.let { key ->
+            DataSync.LocalMark(key, DataSync.NOTE, "", n.excerpt, n.text, n.position.toLong(), n.createdAt).let { out[it.id] = it }
+        }
+        return out
+    }
+
+    private fun readResets(json: String?): DataSync.Resets = try {
+        DataSync.parseResets(json?.let { JSONObject(it) })
+    } catch (e: org.json.JSONException) {
+        DataSync.NO_RESETS
+    }
+
+    /**
+     * Junta marcadores, anotações e tempo: aplica aqui os "zerar" de outros aparelhos, publica o tempo
+     * deste e traz os marcadores e anotações dos livros que estão aqui.
+     */
+    private fun syncData(app: Context, db: LibraryDatabase, p: android.content.SharedPreferences, base: Doc, remote: Doc, merged: Doc): DataResult {
+        val now = System.currentTimeMillis()
+        val device = deviceId(app)
+        val firstTime = !p.getBoolean("dataSeeded", false)
+        val pending = readResets(p.getString("pendingResets", null))
+        val resets = DataSync.mergeResets(merged.resets, pending)
+        // Na primeira vez, os "zerar" antigos já valeram para o tempo daqui (não apaga nada).
+        val applied = if (firstTime) resets else DataSync.mergeResets(readResets(p.getString("appliedResets", null)), pending)
+        var cleared = false
+        applying = true
+        try {
+            if (resets.all > applied.all) {
+                db.clearStatistics()
+                cleared = true
+            }
+            val byKey = db.all().filter { it.fileSize > 0 }.associateBy { SyncData.key(it.name, it.fileSize) }
+            for ((key, at) in resets.books) if (at > maxOf(applied.all, applied.books[key] ?: 0L) && at > resets.all) {
+                byKey[key]?.let { if (it.readingSeconds > 0) { db.clearBookTime(it.id); cleared = true } }
+            }
+        } finally {
+            applying = false
+        }
+        val items = db.all().filter { it.fileSize > 0 }
+        val byKey = items.associateBy { SyncData.key(it.name, it.fileSize) }
+        val books = byKey.keys
+        val local = localMarks(db)
+        val hadMarks = p.getString("marks", null)?.let { s -> JSONArray(s).let { a -> (0 until a.length()).map { a.getString(it) } } }.orEmpty()
+        val marks = DataSync.markChanges(base.marks, local, books, hadMarks, now, firstTime)
+        val previous = (base.stats[device] ?: remote.stats[device])
+        val own = DataSync.ownStats(previous, db.readingDays(), byKey.mapValues { it.value.readingSeconds }, resets, now, urgent = true)
+        val stats = if (own != null) base.stats + (device to own) else base.stats
+        val mine = base.copy(marks = marks, stats = stats, resets = resets)
+        val doc = merged.copy(
+            marks = DataSync.mergeMarks(mine.marks, remote.marks),
+            stats = DataSync.mergeStats(mine.stats, remote.stats),
+            resets = DataSync.mergeResets(resets, remote.resets)
+        )
+        val plan = DataSync.markPlan(doc.marks, local, books)
+        applying = true
+        try {
+            val dbIds = HashMap<String, Long>()
+            val keys = items.associate { it.id to SyncData.key(it.name, it.fileSize) }
+            for (b in db.allBookmarks()) keys[b.itemId]?.let { dbIds[DataSync.markId(it, DataSync.BOOKMARK, b.createdAt, b.position)] = b.id }
+            for (n in db.allNotes()) keys[n.itemId]?.let { dbIds[DataSync.markId(it, DataSync.NOTE, n.createdAt, n.position.toLong())] = n.id }
+            for (m in plan.add) {
+                val item = byKey[m.book] ?: continue
+                if (m.kind == DataSync.NOTE) db.insertNote(item.id, m.excerpt, m.text, m.position.toInt(), m.created)
+                else db.insertBookmark(item.id, m.name, m.position, m.created)
+            }
+            for (id in plan.remove) {
+                val dbId = dbIds[id] ?: continue
+                if (id.startsWith("n:")) db.removeNote(dbId) else db.removeBookmark(dbId)
+            }
+            for (m in plan.change) {
+                val dbId = dbIds[DataSync.markId(m.book, m.kind, m.created, m.position)] ?: continue
+                if (m.kind == DataSync.NOTE) db.updateNote(dbId, m.text) else db.renameBookmark(dbId, m.name)
+            }
+        } finally {
+            applying = false
+        }
+        val othersChanged = DataSync.othersDays(doc.stats, device, doc.resets) != DataSync.othersDays(base.stats, device, base.resets)
+        return DataResult(doc, cleared || plan.add.isNotEmpty() || plan.remove.isNotEmpty() || plan.change.isNotEmpty() || othersChanged)
+    }
+
+    /** Pede que o tempo de leitura seja zerado em todos os aparelhos (todo, ou só o do livro [key]). */
+    fun requestReset(context: Context, key: String?) {
+        val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val now = System.currentTimeMillis()
+        val current = readResets(p.getString("pendingResets", null))
+        val next = if (key == null) current.copy(all = now) else current.copy(books = current.books + (key to now))
+        p.edit().putString("pendingResets", DataSync.resetsJson(next).toString()).apply()
+        othersCache = null
+    }
+
+    /** Id deste aparelho para o tempo de leitura (fora dos backups: dois aparelhos nunca têm o mesmo). */
+    @Synchronized
+    fun deviceId(context: Context): String {
+        val file = java.io.File(context.noBackupFilesDir, "alexandria-device-id")
+        file.takeIf { it.exists() }?.readText()?.trim()?.takeIf { it.isNotEmpty() }?.let { return it }
+        val id = "app-" + java.util.UUID.randomUUID().toString().take(12)
+        file.writeText(id)
+        return id
+    }
+
+    private var othersCache: Pair<String, Doc>? = null
+
+    private fun mirrorDoc(context: Context): Doc? {
+        val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val json = p.getString("doc", null) ?: return null
+        othersCache?.let { if (it.first == json) return it.second }
+        return parse(json).also { othersCache = json to it }
+    }
+
+    private fun effectiveResets(context: Context, doc: Doc): DataSync.Resets =
+        DataSync.mergeResets(doc.resets, readResets(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("pendingResets", null)))
+
+    /** Segundos lidos por dia nos outros aparelhos (para somar à sequência e ao total daqui). */
+    fun othersDays(context: Context): Map<String, Long> {
+        if (!TelegramCloud.connected(context)) return emptyMap()
+        val doc = mirrorDoc(context) ?: return emptyMap()
+        return DataSync.othersDays(doc.stats, deviceId(context), effectiveResets(context, doc))
+    }
+
+    /** Segundos lidos de um livro nos outros aparelhos. */
+    fun othersBook(context: Context, item: LibraryItem): Long {
+        if (item.fileSize <= 0 || !TelegramCloud.connected(context)) return 0
+        val doc = mirrorDoc(context) ?: return 0
+        return DataSync.othersBook(doc.stats, deviceId(context), effectiveResets(context, doc), SyncData.key(item.name, item.fileSize))
     }
 
     /** Esquece o espelho (ao sair do Telegram): a próxima conta começa do zero. */

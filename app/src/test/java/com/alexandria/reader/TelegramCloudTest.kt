@@ -475,6 +475,67 @@ class TelegramCloudTest {
     }
 
     @Test
+    fun bookmarksNotesAndReadingTimeSyncBetweenDevices() {
+        login()
+        context.deleteDatabase("alexandria.db")
+        val db = LibraryDatabase(context)
+        val id = db.add("Moby.epub", "content://m", "epub", 10)!!
+        val key = SyncData.key("Moby.epub", 10)
+        db.addReadingTime(id, "2026-11-28", 600)
+        val mark = db.addBookmark(id, 4200)
+        val noteId = db.addNote(id, "Me chame de Ismael", "abertura", 120)
+        LibrarySync.syncNow(context, db, { db.remove(it.id) })
+        val doc = LibrarySync.parse(engine.config)
+        val me = LibrarySync.deviceId(context)
+        assertEquals(600L, doc.stats[me]!!.books[key])
+        assertEquals(setOf("Marcador 1", ""), doc.marks.values.map { it.name }.toSet())
+        assertEquals("abertura", doc.marks.values.single { it.kind == DataSync.NOTE }.text)
+
+        // O computador leu 15 min, criou um marcador e renomeou o do celular.
+        val markId = DataSync.markId(key, DataSync.BOOKMARK, mark.createdAt, 4200)
+        val later = doc.marks.values.maxOf { it.updated } + 1
+        Thread.sleep(5)
+        engine.config = LibrarySync.serialize(doc.copy(
+            marks = doc.marks + (markId to doc.marks[markId]!!.copy(name = "Capítulo 1", updated = later)) +
+                (DataSync.markId(key, DataSync.BOOKMARK, 777, 8000) to DataSync.Mark(key, DataSync.BOOKMARK, "Baleia", "", "", 8000, 777, false, later)),
+            stats = doc.stats + ("site-pc" to DataSync.Stats(later, mapOf("2026-11-28" to 900L, "2026-11-29" to 300L), mapOf(key to 1200L)))
+        ))
+        var changed: Boolean? = null
+        LibrarySync.syncNow(context, db, { db.remove(it.id) }) { changed = it }
+        assertEquals(true, changed)
+        assertEquals(listOf("Capítulo 1", "Baleia"), db.bookmarksFor(id).map { it.name })
+        assertEquals(1200L, LibrarySync.othersBook(context, db.find(id)!!))
+        assertEquals(mapOf("2026-11-28" to 900L, "2026-11-29" to 300L), LibrarySync.othersDays(context))
+        // O tempo daqui continua só o daqui no banco (o dos outros soma só na tela).
+        assertEquals(600L, db.find(id)!!.readingSeconds)
+
+        // Apagar aqui: marcador e anotação somem para os outros.
+        db.removeBookmark(db.bookmarksFor(id).first { it.name == "Baleia" }.id)
+        db.removeNote(noteId)
+        LibrarySync.syncNow(context, db, { db.remove(it.id) })
+        val after = LibrarySync.parse(engine.config)
+        assertTrue(after.marks.values.single { it.name == "Baleia" }.removed)
+        assertTrue(after.marks.values.single { it.kind == DataSync.NOTE }.removed)
+
+        // Zerar as estatísticas aqui vale para todos: o tempo publicado antes pelos outros deixa de contar.
+        db.clearStatistics()
+        LibrarySync.requestReset(context, null)
+        assertTrue(LibrarySync.othersDays(context).isEmpty())
+        LibrarySync.syncNow(context, db, { db.remove(it.id) })
+        val reset = LibrarySync.parse(engine.config)
+        assertTrue(reset.resets.all > 0)
+        assertTrue(reset.stats[me]!!.days.isEmpty())
+        assertTrue(LibrarySync.othersDays(context).isEmpty())
+
+        // Outro aparelho zera o tempo do livro: o daqui (lido depois) é apagado ao sincronizar.
+        db.addReadingTime(id, "2026-11-30", 300)
+        engine.config = LibrarySync.serialize(reset.copy(resets = reset.resets.copy(books = mapOf(key to System.currentTimeMillis() + 5000))))
+        LibrarySync.syncNow(context, db, { db.remove(it.id) })
+        assertEquals(0L, db.find(id)!!.readingSeconds)
+        db.close()
+    }
+
+    @Test
     fun videoTitleAndDescriptionComeFromTheEngine() {
         val parsed = CloudVideo.from(JSONObject().put("messageId", 7).put("name", "Tau.2018.mkv").put("keyName", "Tau.2018.mkv").put("title", "🟢 Tau").put("description", "Sinopse"))
         assertEquals("🟢 Tau", parsed.title)

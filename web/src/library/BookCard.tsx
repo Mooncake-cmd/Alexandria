@@ -3,6 +3,7 @@ import { displayTitle } from '../core/library'
 import { describeStatus, progressOf, READABLE } from '../core/formats'
 import { formatReadingTime } from '../core/readingTime'
 import { coverOf, isArchived, isFinished, onLibraryChange, type LibraryItem } from '../storage/library'
+import { secondsOf } from '../cloud/remoteStats'
 
 const dateFormat = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' })
 
@@ -12,7 +13,8 @@ export function statusText(item: LibraryItem): string {
   if (isArchived(item)) base = `Concluído em ${dateFormat.format(item.finishedAt || item.archivedAt)} · arquivo removido`
   else if (isFinished(item)) base = `Concluído em ${dateFormat.format(item.finishedAt)}`
   else base = describeStatus(item)
-  return item.readingSeconds >= 60 ? `${base} · ⏱ ${formatReadingTime(item.readingSeconds)}` : base
+  const seconds = secondsOf(item)
+  return seconds >= 60 ? `${base} · ⏱ ${formatReadingTime(seconds)}` : base
 }
 
 /** URL temporária da capa do livro (personalizada ou automática), ou null. */

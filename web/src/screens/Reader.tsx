@@ -17,6 +17,7 @@ import { ReaderChrome } from '../reader/ReaderChrome'
 import type { ReaderTools } from '../reader/ToolsPanel'
 import { describeNoteLocation } from '../core/formats'
 import { EXACT_SCALE } from '../core/bookmarks'
+import { secondsOf } from '../cloud/remoteStats'
 
 type State =
   | { status: 'loading' }
@@ -232,7 +233,7 @@ function TextBook({ item: initial, content, initialPrefs }: { item: LibraryItem;
       typography
       tools={tools}
       sync={{ name: initial.name, size: initial.fileSize, tab: initial.tab, format: initial.format, openedAt: initial.openedAt, pageCount: 0 }}
-      readingSeconds={initial.readingSeconds}
+      readingSeconds={secondsOf(initial)}
       menu={[
         [prefs.paged ? 'Modo: rolagem contínua' : 'Modo: páginas (setas ou clique duplo na borda)', () => changePrefs({ paged: !prefs.paged })],
         ['Letra menor', () => textSize(-1)],
@@ -305,7 +306,7 @@ function ReflowBookView({ item: initial, book, initialPrefs }: { item: LibraryIt
       typography
       tools={tools}
       sync={{ name: initial.name, size: initial.fileSize, tab: initial.tab, format: initial.format, openedAt: initial.openedAt, pageCount: book.chapterCount }}
-      readingSeconds={initial.readingSeconds}
+      readingSeconds={secondsOf(initial)}
       menu={[
         ['Sumário', contents],
         [prefs.paged ? 'Modo: rolagem contínua' : 'Modo: páginas (setas ou clique duplo na borda)', () => changePrefs({ paged: !prefs.paged })],
@@ -390,7 +391,7 @@ function PageBookView({ item: initial, source, initialPrefs }: { item: LibraryIt
       typography={false}
       tools={tools}
       sync={{ name: initial.name, size: initial.fileSize, tab: initial.tab, format: initial.format, openedAt: initial.openedAt, pageCount: source.pageCount }}
-      readingSeconds={initial.readingSeconds}
+      readingSeconds={secondsOf(initial)}
       keys={{ g: askPage }}
       menu={[
         ['Ir para a página…', askPage],

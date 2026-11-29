@@ -327,7 +327,7 @@ class MainActivity : Activity() {
         addTabStrip(tab)
         if (tab.isVideo) return showVideoTab(tab)
         tabTitle(tab, "Seus documentos ficam organizados neste dispositivo." + (tab.chat?.let { " A nuvem desta aba é o grupo \"${it.title}\"." } ?: ""))
-        val streak = Streak.summary(database.readingDays(), Days.today())
+        val streak = Streak.summary(allReadingDays(), Days.today())
         if (streak.current > 0 || streak.todaySeconds > 0) {
             val days = if (streak.current == 1) "1 dia seguido" else "${streak.current} dias seguidos"
             val today = if (streak.readToday) "hoje ✓" else "leia ${ReadingTime.format(Streak.MIN_SECONDS)} hoje para manter"
@@ -480,8 +480,15 @@ class MainActivity : Activity() {
             entry.finished -> "Concluído em ${dateFormat.format(Date(entry.finishedAt))}"
             else -> ReadingStatus.describe(entry)
         }
-        return if (entry.readingSeconds >= 60) "$base · ⏱ ${ReadingTime.format(entry.readingSeconds)}" else base
+        val seconds = secondsOf(entry)
+        return if (seconds >= 60) "$base · ⏱ ${ReadingTime.format(seconds)}" else base
     }
+
+    /** Tempo lido de um livro: o daqui mais o dos outros aparelhos (sincronizado pelo Telegram). */
+    private fun secondsOf(entry: LibraryItem): Long = entry.readingSeconds + LibrarySync.othersBook(this, entry)
+
+    /** Segundos por dia: os daqui mais os dos outros aparelhos. */
+    private fun allReadingDays(): Map<String, Long> = DataSync.withOthers(database.readingDays(), LibrarySync.othersDays(this))
 
     private fun coverView(entry: LibraryItem): View {
         val cover = BookFiles.loadCover(this, entry.id)
@@ -518,13 +525,16 @@ class MainActivity : Activity() {
         AlertDialog.Builder(this)
             .setTitle("Apagar tempo de leitura?")
             .setMessage(
-                "Apaga ${ReadingTime.format(entry.readingSeconds)} de leitura de \"${displayTitle(entry.name)}\". " +
+                "Apaga ${ReadingTime.format(secondsOf(entry))} de leitura de \"${displayTitle(entry.name)}\" (em todos os aparelhos). " +
                     "O total das estatísticas diminui na mesma medida e os dias de leitura (calendário e sequência) são ajustados. " +
                     "O livro, o progresso, as anotações e o glossário continuam. Não dá para desfazer."
             )
             .setPositiveButton("Apagar") { _, _ ->
-                val removed = database.clearBookTime(entry.id)
-                Toast.makeText(this, "${ReadingTime.format(removed)} apagados de \"${displayTitle(entry.name)}\".", Toast.LENGTH_SHORT).show()
+                val total = secondsOf(entry)
+                database.clearBookTime(entry.id)
+                if (entry.fileSize > 0) LibrarySync.requestReset(this, SyncData.key(entry.name, entry.fileSize))
+                Toast.makeText(this, "${ReadingTime.format(total)} apagados de \"${displayTitle(entry.name)}\".", Toast.LENGTH_SHORT).show()
+                syncLibrary(force = true)
                 showSection(section)
             }
             .setNegativeButton("Cancelar", null)
@@ -812,7 +822,8 @@ class MainActivity : Activity() {
         }
         if (entry.finished && !entry.archived) options += "Liberar espaço (manter na Estante)…" to { confirmFreeSpace(entry) }
         options += "Trocar capa…" to { chooseCover(entry) }
-        if (entry.readingSeconds > 0) options += "Apagar tempo de leitura (⏱ ${ReadingTime.format(entry.readingSeconds)})…" to { confirmClearBookTime(entry) }
+        val seconds = secondsOf(entry)
+        if (seconds > 0) options += "Apagar tempo de leitura (⏱ ${ReadingTime.format(seconds)})…" to { confirmClearBookTime(entry) }
         if (BookFiles.hasCustomCover(this, entry.id)) options += "Restaurar capa original" to {
             BookFiles.removeCustomCover(this, entry.id)
             showLibrary()
@@ -1171,7 +1182,10 @@ class MainActivity : Activity() {
     private var watching = false
 
     private fun signature(): String =
-        database.all().joinToString("|") { "${it.id}:${it.tab}:${it.shelf}:${it.finished}" } + "#" + AppTabs.all(this).joinToString("|") { "${it.id}:${it.name}:${it.type}:${it.chat?.id}" }
+        database.all().joinToString("|") { "${it.id}:${it.tab}:${it.shelf}:${it.finished}" } + "#" + AppTabs.all(this).joinToString("|") { "${it.id}:${it.name}:${it.type}:${it.chat?.id}" } +
+            // Marcadores, anotações e tempo de leitura também vão para a nuvem.
+            "#" + database.allBookmarks().joinToString("|") { "${it.id}:${it.name}" }.hashCode() + ":" + database.allNotes().joinToString("|") { "${it.id}:${it.text}" }.hashCode() +
+            ":" + database.readingDays().values.sum()
 
     /** Depois de uma mudança aqui: sincroniza em 1,5 s (junta várias mudanças seguidas). */
     private fun scheduleSync() {
@@ -1308,7 +1322,7 @@ class MainActivity : Activity() {
         val items = database.all()
         val notes = database.allNotes()
         sectionTitle("Estatísticas", "Um resumo da sua biblioteca.")
-        val readingDays = database.readingDays()
+        val readingDays = allReadingDays()
         val today = Days.today()
         val streak = Streak.summary(readingDays, today)
         statTiles(listOf(
@@ -1321,7 +1335,7 @@ class MainActivity : Activity() {
             setPadding(0, 0, 0, dp(10))
         })
         addMonthCalendar(readingDays, today)
-        if (readingDays.isNotEmpty() || items.any { it.readingSeconds > 0 }) {
+        if (readingDays.isNotEmpty() || items.any { secondsOf(it) > 0 }) {
             content.addView(label("Limpar estatísticas…", 13f, gold, true).apply {
                 minHeight = dp(44)
                 gravity = Gravity.CENTER_VERTICAL
@@ -1336,17 +1350,17 @@ class MainActivity : Activity() {
             notes.size.toString() to "anotações"
         )
         statTiles(tiles)
-        val reading = items.filter { it.readingSeconds >= 60 }.sortedByDescending { it.readingSeconds }.take(5)
+        val reading = items.map { it to secondsOf(it) }.filter { it.second >= 60 }.sortedByDescending { it.second }.take(5)
         if (reading.isNotEmpty()) {
             content.addView(label("MAIS TEMPO DE LEITURA", 10f, muted, true).apply { setPadding(0, dp(14), 0, dp(6)) })
-            reading.forEach { item ->
-                content.addView(label("${displayTitle(item.name)}  ·  ${ReadingTime.format(item.readingSeconds)}", 13f, ink).apply {
+            reading.forEach { (item, seconds) ->
+                content.addView(label("${displayTitle(item.name)}  ·  ${ReadingTime.format(seconds)}", 13f, ink).apply {
                     setPadding(0, dp(2), 0, dp(2))
                     minHeight = dp(40)
                     gravity = Gravity.CENTER_VERTICAL
                     maxLines = 1
                     ellipsize = TextUtils.TruncateAt.END
-                    contentDescription = "${displayTitle(item.name)}, ${ReadingTime.format(item.readingSeconds)}. Toque para apagar o tempo deste livro."
+                    contentDescription = "${displayTitle(item.name)}, ${ReadingTime.format(seconds)}. Toque para apagar o tempo deste livro."
                     setOnClickListener { confirmClearBookTime(item) }
                 })
             }
@@ -1363,12 +1377,14 @@ class MainActivity : Activity() {
     private fun confirmClearStatistics() {
         AlertDialog.Builder(this)
             .setTitle("Limpar estatísticas?")
-            .setMessage("Zera o tempo de leitura (de todos os livros) e a sequência de dias. Livros, progresso, Estante, anotações e glossário não são afetados. Não dá para desfazer.")
+            .setMessage("Zera o tempo de leitura (de todos os livros) e a sequência de dias, em todos os aparelhos ligados à mesma conta do Telegram. Livros, progresso, Estante, anotações e glossário não são afetados. Não dá para desfazer.")
             .setNegativeButton("Cancelar", null)
             .setPositiveButton("Limpar") { _, _ ->
                 database.clearStatistics()
+                LibrarySync.requestReset(this, null)
                 Toast.makeText(this, "Estatísticas zeradas.", Toast.LENGTH_SHORT).show()
                 showStats()
+                syncLibrary(force = true)
             }
             .show()
     }

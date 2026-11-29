@@ -4,6 +4,7 @@ import { archive, clearBookTime, hasCustomCover, isArchived, isFinished, removeI
 import { customCover } from './covers'
 import { confirmDialog, menuDialog, promptDialog, toast } from '../ui/dialogs'
 import { statusText } from './BookCard'
+import { secondsOf } from '../cloud/remoteStats'
 
 /** Menu do livro (clique direito ou "⋯"), com as mesmas opções do toque longo no app. */
 export async function itemOptions(item: LibraryItem, extra: { label: string; run: () => void }[] = []) {
@@ -18,7 +19,7 @@ export async function itemOptions(item: LibraryItem, extra: { label: string; run
   options.push(...extra)
   options.push({ label: 'Trocar capa…', run: () => chooseCover(item) })
   if (await hasCustomCover(item.id)) options.push({ label: 'Restaurar capa original', run: () => setCover(item.id, null, true) })
-  if (item.readingSeconds > 0) options.push({ label: `Apagar tempo de leitura (⏱ ${formatReadingTime(item.readingSeconds)})…`, run: () => confirmClearBookTime(item) })
+  if (secondsOf(item) > 0) options.push({ label: `Apagar tempo de leitura (⏱ ${formatReadingTime(secondsOf(item))})…`, run: () => confirmClearBookTime(item) })
   if (isFinished(item) && !isArchived(item)) options.push({ label: 'Liberar espaço (manter na Estante)…', run: () => confirmFreeSpace(item) })
   options.push({ label: isArchived(item) ? 'Remover da Estante' : 'Remover da biblioteca', run: () => confirmRemove(item) })
   const choice = await menuDialog(displayTitle(item.name), options.map((o) => o.label), statusText(item))
@@ -41,13 +42,16 @@ async function chooseShelf(item: LibraryItem) {
 export async function confirmClearBookTime(item: LibraryItem) {
   const ok = await confirmDialog(
     'Apagar tempo de leitura?',
-    `Apaga ${formatReadingTime(item.readingSeconds)} de leitura de "${displayTitle(item.name)}". O total das estatísticas diminui na mesma medida e os dias de leitura (calendário e sequência) são ajustados. O livro, o progresso, as anotações e o glossário continuam. Não dá para desfazer.`,
+    `Apaga ${formatReadingTime(secondsOf(item))} de leitura de "${displayTitle(item.name)}" (em todos os aparelhos). O total das estatísticas diminui na mesma medida e os dias de leitura (calendário e sequência) são ajustados. O livro, o progresso, as anotações e o glossário continuam. Não dá para desfazer.`,
     'Apagar',
     true
   )
   if (!ok) return
-  const removed = await clearBookTime(item.id)
-  toast(`${formatReadingTime(removed)} apagados de "${displayTitle(item.name)}".`)
+  const total = secondsOf(item)
+  await clearBookTime(item.id)
+  const { requestReset } = await import('../cloud/siteSync')
+  await requestReset(item)
+  toast(`${formatReadingTime(total)} apagados de "${displayTitle(item.name)}".`)
 }
 
 async function confirmFreeSpace(item: LibraryItem) {

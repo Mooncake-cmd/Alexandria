@@ -9,6 +9,7 @@
  */
 import type { CloudChat } from '../cloud/gramApi'
 import type { AppTab, TabType } from './tabs'
+import { marksJson, mergeMarks, mergeResets, mergeStats, noResets, parseMarks, parseResets, parseStats, resetsJson, statsJson, type SyncMark, type SyncResets, type SyncStats } from './dataSync'
 
 export interface SyncBook {
   name: string
@@ -32,6 +33,11 @@ export interface SyncTab {
 export interface SyncDoc {
   tabs: Record<string, SyncTab>
   books: Record<string, SyncBook>
+  /** Marcadores e anotações (ver core/dataSync). */
+  marks?: Record<string, SyncMark>
+  /** Tempo de leitura publicado por aparelho. */
+  stats?: Record<string, SyncStats>
+  resets?: SyncResets
 }
 
 /** Como um livro está neste aparelho (pela chave nome+tamanho). */
@@ -48,13 +54,19 @@ export const CONFIG_FILE = 'alexandria-config.json'
 /** Hora das entradas criadas na primeira sincronização: qualquer mudança de verdade vale mais. */
 export const SEED = 1
 
-export const emptyDoc = (): SyncDoc => ({ tabs: {}, books: {} })
+export const emptyDoc = (): SyncDoc => ({ tabs: {}, books: {}, marks: {}, stats: {}, resets: noResets() })
 
 export function parseDoc(json: string | null | undefined): SyncDoc {
   if (!json) return emptyDoc()
   try {
     const raw = JSON.parse(json) as Partial<SyncDoc>
-    return { tabs: raw.tabs && typeof raw.tabs === 'object' ? raw.tabs : {}, books: raw.books && typeof raw.books === 'object' ? raw.books : {} }
+    return {
+      tabs: raw.tabs && typeof raw.tabs === 'object' ? raw.tabs : {},
+      books: raw.books && typeof raw.books === 'object' ? raw.books : {},
+      marks: parseMarks(raw.marks),
+      stats: parseStats(raw.stats),
+      resets: parseResets(raw.resets)
+    }
   } catch {
     return emptyDoc()
   }
@@ -62,7 +74,10 @@ export function parseDoc(json: string | null | undefined): SyncDoc {
 
 export function serializeDoc(doc: SyncDoc): string {
   const sort = <T>(r: Record<string, T>) => Object.fromEntries(Object.keys(r).sort().map((k) => [k, r[k]]))
-  return JSON.stringify({ format: 'alexandria-config', version: 1, tabs: sort(doc.tabs), books: sort(doc.books) }, null, 1)
+  return JSON.stringify({
+    format: 'alexandria-config', version: 1, tabs: sort(doc.tabs), books: sort(doc.books),
+    marks: marksJson(doc.marks ?? {}), stats: statsJson(doc.stats ?? {}), resets: resetsJson(doc.resets ?? noResets())
+  }, null, 1)
 }
 
 /**
@@ -75,7 +90,13 @@ export function mergeDocs(a: SyncDoc, b: SyncDoc): SyncDoc {
     for (const [k, v] of Object.entries(y)) if (!out[k] || v.updated > out[k].updated || (v.updated === out[k].updated && tie(out[k], v))) out[k] = v
     return out
   }
-  return { tabs: pick(a.tabs, b.tabs, (old, other) => !old.chat && !!other.chat), books: pick(a.books, b.books) }
+  return {
+    tabs: pick(a.tabs, b.tabs, (old, other) => !old.chat && !!other.chat),
+    books: pick(a.books, b.books),
+    marks: mergeMarks(a.marks ?? {}, b.marks ?? {}),
+    stats: mergeStats(a.stats ?? {}, b.stats ?? {}),
+    resets: mergeResets(a.resets ?? noResets(), b.resets ?? noResets())
+  }
 }
 
 /** Versão das regras da primeira sincronização (subir faz os aparelhos refazerem a primeira vez). */
@@ -93,7 +114,7 @@ const sameTab = (e: SyncTab, t: AppTab, order: number) =>
  * Na primeira vez ([seed]), as entradas novas valem pouco: a organização que já está na nuvem ganha.
  */
 export function localChanges(mirror: SyncDoc, books: Record<string, LocalBook>, tabs: AppTab[], hadKeys: string[], hadTabs: string[], now: number, seed = false): { doc: SyncDoc; changed: boolean } {
-  const doc: SyncDoc = { tabs: { ...mirror.tabs }, books: { ...mirror.books } }
+  const doc: SyncDoc = { ...mirror, tabs: { ...mirror.tabs }, books: { ...mirror.books } }
   let changed = false
   const stamp = seed ? SEED : now
   const had = new Set(hadKeys)

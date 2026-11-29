@@ -3,6 +3,13 @@
 Cada seção vira o texto da Release no GitHub e aparece no aviso de atualização do app.
 A versão mais nova fica em cima.
 
+## 0.32.0
+- Sincronização de marcadores de página, anotações, tempo de leitura e sequência de dias (🔥) entre o celular e o computador, pela mesma conta do Telegram (como a organização da biblioteca).
+  - Marcadores e anotações criados, renomeados, editados ou apagados num aparelho aparecem no outro, nos livros que estão nos dois.
+  - O tempo de leitura soma: cada aparelho conta o próprio tempo, e as estatísticas, a sequência, o calendário e o tempo de cada livro mostram o total de todos.
+  - "Limpar estatísticas" e "Apagar tempo de leitura" de um livro passam a valer em todos os aparelhos.
+  - O tempo lido no computador vai para a nuvem no máximo a cada 5 minutos; no celular, ao voltar para a biblioteca.
+
 ## 0.31.0
 - Sete cores de página novas, no app e no site: Dia (branco), Sépia, Sépia contrastada, Crepúsculo, Noite (preto com texto cinza), Noite contrastada (preto com branco) e Matrix (preto com verde). A Sépia que já existia passa a se chamar Sépia clara. Em PDF, DJVU e quadrinhos a página também muda de cor.
 - Seis fontes novas: Alice, Comfortaa, Merriweather, Noto Serif, Roboto e Roboto Condensed (EPUB, MOBI, TXT e DOCX). Vêm com o app e o site, então funcionam sem internet e em qualquer computador. No livro: menu ⋮ → Conforto visual… → Cor da página / Fonte.

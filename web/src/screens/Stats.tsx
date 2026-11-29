@@ -1,7 +1,8 @@
 import { displayTitle } from '../core/library'
 import { epochDay, formatDay, parseDay, STREAK_MIN_SECONDS, streakSummary, today } from '../core/days'
 import { formatReadingTime } from '../core/readingTime'
-import { allNotes, clearStatistics, isFinished, readingDays, type LibraryItem, type Note } from '../storage/library'
+import { allNotes, clearStatistics, isFinished, type LibraryItem, type Note } from '../storage/library'
+import { allReadingDays, secondsOf } from '../cloud/remoteStats'
 import { useLibrary, useLibraryData } from '../storage/useLibrary'
 import { confirmClearBookTime } from '../library/itemOptions'
 import { confirmDialog, toast } from '../ui/dialogs'
@@ -11,24 +12,26 @@ const MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'jul
 /** Estatísticas (como a aba do app): sequência, tempo, calendário do mês, livros e formatos. */
 export function Stats() {
   const { items } = useLibrary()
-  const days = useLibraryData<Record<string, number>>(readingDays, {})
+  const days = useLibraryData<Record<string, number>>(allReadingDays, {})
   const notes = useLibraryData<Note[]>(allNotes, [])
   const now = today()
   const streak = streakSummary(days, now)
   const total = Object.values(days).reduce((a, b) => a + b, 0)
-  const reading = items.filter((i) => i.readingSeconds >= 60).sort((a, b) => b.readingSeconds - a.readingSeconds).slice(0, 5)
+  const reading = items.filter((i) => secondsOf(i) >= 60).sort((a, b) => secondsOf(b) - secondsOf(a)).slice(0, 5)
   const formats = new Map<string, number>()
   for (const i of items) formats.set(i.format, (formats.get(i.format) ?? 0) + 1)
 
   const clearAll = async () => {
     const ok = await confirmDialog(
       'Limpar estatísticas?',
-      'Zera o tempo de leitura (de todos os livros) e a sequência de dias. Livros, progresso, Estante, anotações e glossário não são afetados. Não dá para desfazer.',
+      'Zera o tempo de leitura (de todos os livros) e a sequência de dias, em todos os aparelhos ligados à mesma conta do Telegram. Livros, progresso, Estante, anotações e glossário não são afetados. Não dá para desfazer.',
       'Limpar',
       true
     )
     if (!ok) return
     await clearStatistics()
+    const { requestReset } = await import('../cloud/siteSync')
+    await requestReset(null)
     toast('Estatísticas zeradas.')
   }
 
@@ -44,7 +47,7 @@ export function Stats() {
       </div>
       <p class="muted small">Um dia conta para a sequência a partir de {formatReadingTime(STREAK_MIN_SECONDS)} de leitura. O tempo para de contar se o livro fica aberto 5 minutos sem nenhuma tecla, clique ou rolagem, ou quando a aba sai da tela.</p>
       <MonthCalendar days={days} todayText={now} />
-      {(total > 0 || items.some((i) => i.readingSeconds > 0)) && (
+      {(total > 0 || items.some((i) => secondsOf(i) > 0)) && (
         <button type="button" class="link clear-stats" onClick={clearAll}>Limpar estatísticas…</button>
       )}
 
@@ -62,7 +65,7 @@ export function Stats() {
             {reading.map((item: LibraryItem) => (
               <li key={item.id}>
                 <button type="button" class="list-button" title="Clique para apagar o tempo deste livro" onClick={() => confirmClearBookTime(item)}>
-                  {displayTitle(item.name)} · {formatReadingTime(item.readingSeconds)}
+                  {displayTitle(item.name)} · {formatReadingTime(secondsOf(item))}
                 </button>
               </li>
             ))}

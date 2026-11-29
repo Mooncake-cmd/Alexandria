@@ -495,6 +495,38 @@ class LibraryDatabase(context: Context) : SQLiteOpenHelper(context, "alexandria.
         writableDatabase.update("bookmarks", values, "id = ?", arrayOf(id.toString()))
     }
 
+    /** Marcador que veio de outro aparelho (mantém nome e hora de criação). */
+    fun insertBookmark(itemId: Long, name: String, position: Long, createdAt: Long): Long {
+        val values = ContentValues().apply {
+            put("item_id", itemId)
+            put("name", name)
+            put("position", position)
+            put("created_at", createdAt)
+        }
+        return writableDatabase.insertOrThrow("bookmarks", null, values)
+    }
+
+    /** Anotação que veio de outro aparelho (mantém a hora de criação). */
+    fun insertNote(itemId: Long, excerpt: String, text: String, position: Int, createdAt: Long): Long {
+        val values = ContentValues().apply {
+            put("item_id", itemId)
+            put("excerpt", excerpt)
+            put("text", text)
+            put("position", position)
+            put("created_at", createdAt)
+        }
+        return writableDatabase.insertOrThrow("notes", null, values)
+    }
+
+    /** Todos os marcadores (para a sincronização). */
+    fun allBookmarks(): List<Bookmark> {
+        val result = mutableListOf<Bookmark>()
+        readableDatabase.rawQuery("SELECT id, item_id, name, position, created_at FROM bookmarks ORDER BY id", null).use { c ->
+            while (c.moveToNext()) result += Bookmark(c.getLong(0), c.getLong(1), c.getString(2), c.getLong(3), c.getLong(4))
+        }
+        return result
+    }
+
     fun removeBookmark(id: Long) {
         writableDatabase.delete("bookmarks", "id = ?", arrayOf(id.toString()))
     }
