@@ -3,6 +3,10 @@
 Cada seção vira o texto da Release no GitHub e aparece no aviso de atualização do app.
 A versão mais nova fica em cima.
 
+## 0.30.0
+- MOBI como nos leitores de Kindle (e no ReadEra): parágrafos com recuo na primeira linha e sem espaço extra entre eles, letra com serifa quando o livro não escolhe outra, e os recuos e espaços que o próprio livro marca. Vale para os MOBI antigos (sem CSS), no app e no site.
+- Texto justificado agora quebra as palavras com hífen, sem os buracos entre as palavras (EPUB e MOBI, no idioma do livro). Para justificar: no livro, menu ⋮ → Conforto visual… → Tipografia → Alinhamento → Justificado.
+
 ## 0.29.1
 - Site: PDFs voltam a mostrar o texto no Chrome 109 (Windows 7). As páginas ficavam em branco porque a biblioteca de PDF usa um recurso que só existe a partir do Chrome 114; o site agora traz esse recurso. As capas que não tinham saído são geradas de novo.
 - Quadrinhos .cbz que na verdade são RAR (comum em arquivos baixados): o formato agora é reconhecido pelo conteúdo do arquivo, não pela extensão. No site eles abrem (antes dava "Arquivo ZIP inválido") e, no app e no site, ganham miniatura.

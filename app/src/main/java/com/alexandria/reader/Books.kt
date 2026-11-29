@@ -126,7 +126,9 @@ class EpubPackage(
     val chapters: List<String>,
     /** Título de cada capítulo, quando o sumário do livro tem um. Mesmo tamanho de [chapters]. */
     val chapterTitles: List<String?>,
-    val coverPath: String?
+    val coverPath: String?,
+    /** Idioma do livro (dc:language), para a hifenização do texto justificado. */
+    val language: String? = null
 ) {
     companion object {
         private val htmlTypes = setOf("application/xhtml+xml", "text/html", "application/xml")
@@ -169,7 +171,7 @@ class EpubPackage(
                 emptyMap()
             }
 
-            return EpubPackage(opf.title?.trim()?.ifEmpty { null }, chapters, chapters.map { toc[it] }, cover)
+            return EpubPackage(opf.title?.trim()?.ifEmpty { null }, chapters, chapters.map { toc[it] }, cover, opf.language)
         }
 
         internal fun rootFile(input: InputStream): String? {
@@ -191,7 +193,8 @@ class EpubPackage(
             val manifest: Map<String, ManifestItem>,
             val spine: List<String>,
             val coverId: String?,
-            val tocId: String?
+            val tocId: String?,
+            val language: String? = null
         )
 
         internal fun parseOpf(input: InputStream): Opf {
@@ -199,12 +202,14 @@ class EpubPackage(
             var title: String? = null
             var coverId: String? = null
             var tocId: String? = null
+            var language: String? = null
             val manifest = LinkedHashMap<String, ManifestItem>()
             val spine = mutableListOf<String>()
             while (parser.next() != XmlPullParser.END_DOCUMENT) {
                 if (parser.eventType != XmlPullParser.START_TAG) continue
                 when (parser.name) {
                     "title" -> if (title == null) title = parser.nextText()
+                    "language" -> if (language == null) language = parser.nextText().trim().takeIf { it.matches(Regex("[A-Za-z]{2,3}([-_][A-Za-z0-9]{1,8})*")) }
                     "meta" -> if (parser.getAttributeValue(null, "name") == "cover") {
                         coverId = parser.getAttributeValue(null, "content")
                     }
@@ -226,7 +231,7 @@ class EpubPackage(
                     }
                 }
             }
-            return Opf(title, manifest, spine, coverId, tocId)
+            return Opf(title, manifest, spine, coverId, tocId, language)
         }
 
         /** EPUB 2: navPoint > navLabel > text, e content@src. Primeiro título de cada arquivo vence. */
@@ -802,6 +807,18 @@ object EpubHtml {
     private val headOpen = Regex("(?i)<head(\\s[^>]*)?>")
     private val headClose = Regex("(?i)</head\\s*>")
 
+    private val htmlOpen = Regex("(?i)<html(\\s[^>]*)?>")
+    private val hasLang = Regex("(?i)\\s(xml:)?lang\\s*=")
+
+    /** Põe o idioma no <html>, se o capítulo não tiver (o navegador só hifeniza sabendo o idioma). */
+    fun withLanguage(html: String, language: String?): String {
+        if (language.isNullOrBlank()) return html
+        val tag = htmlOpen.find(html) ?: return html
+        if (hasLang.containsMatchIn(tag.value)) return html
+        val lang = language.replace('_', '-')
+        return html.substring(0, tag.range.last) + " lang=\"$lang\" xml:lang=\"$lang\"" + html.substring(tag.range.last)
+    }
+
     fun prepare(html: String, css: String): String {
         val policy = "<meta http-equiv=\"Content-Security-Policy\" content=\"$POLICY\"/>"
         val style = "<style>$css</style><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"/>"
@@ -815,5 +832,61 @@ object EpubHtml {
         val withPolicy = html.substring(0, open.range.last + 1) + policy + html.substring(open.range.last + 1)
         val close = headClose.find(withPolicy) ?: return withPolicy + style
         return withPolicy.substring(0, close.range.first) + style + withPolicy.substring(close.range.first)
+    }
+}
+
+/**
+ * MOBI antigo (Mobipocket, sem CSS): o recuo da primeira linha e o espaço antes do parágrafo vêm em
+ * atributos (`<p width="2em" height="1em">`) que os navegadores ignoram, e os leitores Kindle dão a
+ * todo parágrafo recuo e nenhuma margem. Aqui isso vira CSS, como fazem o ReadEra e o Calibre.
+ */
+object MobiLegacy {
+    /** Estilo padrão dos leitores de MOBI, para livros sem CSS próprio. */
+    const val BASE_CSS = "body { font-family: serif; } p { margin: 0; text-indent: 1.5em; } blockquote { margin: 0 0 0 2em; }"
+
+    private val tag = Regex("(?i)<(p|div|blockquote|h[1-6]|li)(\\s[^>]*?)?(/?)>")
+    private val attr = Regex("(?i)\\s(width|height)\\s*=\\s*(\"([^\"]*)\"|'([^']*)'|([^\\s>]+))")
+    private val styleAttr = Regex("(?i)\\sstyle\\s*=\\s*(\"([^\"]*)\"|'([^']*)')")
+    private val stylesheet = Regex("(?i)<link[^>]+stylesheet|<style[\\s>]")
+    private val number = Regex("^-?\\d*\\.?\\d+(em|ex|pt|px|%|in|cm|mm|pc)?$")
+
+    /** Valor com unidade (sem unidade, pixels, como no Calibre); null se não for um número. */
+    fun withUnit(raw: String): String? {
+        val v = raw.trim().lowercase()
+        val match = number.find(v) ?: return null
+        return if (match.groupValues[1].isEmpty()) "${v}px" else v
+    }
+
+    /** Converte os atributos de um trecho de HTML de MOBI antigo em estilo (e o CSS padrão, se não houver). */
+    fun upgrade(html: String): String {
+        val converted = tag.replace(html) { m ->
+            val name = m.groupValues[1]
+            var attrs = m.groupValues[2]
+            val styles = mutableListOf<String>()
+            attr.findAll(attrs).toList().forEach { a ->
+                val value = a.groupValues[3].ifEmpty { a.groupValues[4] }.ifEmpty { a.groupValues[5] }
+                val css = withUnit(value) ?: return@forEach
+                if (a.groupValues[1].equals("height", ignoreCase = true)) styles += "margin-top: $css"
+                else {
+                    styles += "text-indent: $css"
+                    // Recuo negativo (parágrafo pendurado): a margem compensa.
+                    if (css.startsWith("-")) styles += "margin-left: ${css.substring(1)}"
+                }
+            }
+            if (styles.isEmpty()) return@replace m.value
+            attrs = attr.replace(attrs, "")
+            val existing = styleAttr.find(attrs)
+            val style = styles.joinToString("; ")
+            attrs = if (existing != null) {
+                val old = existing.groupValues[2].ifEmpty { existing.groupValues[3] }.trim().trimEnd(';')
+                attrs.replaceRange(existing.range, " style=\"$style${if (old.isEmpty()) "" else "; $old"}\"")
+            } else "$attrs style=\"$style\""
+            "<$name$attrs${m.groupValues[3]}>"
+        }
+        if (stylesheet.containsMatchIn(html)) return converted
+        val head = Regex("(?i)</head\\s*>").find(converted)
+        val style = "<style>$BASE_CSS</style>"
+        return if (head != null) converted.substring(0, head.range.first) + style + converted.substring(head.range.first)
+        else style + converted
     }
 }

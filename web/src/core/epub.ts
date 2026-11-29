@@ -13,6 +13,8 @@ export interface EpubPackage {
   chapters: string[]
   chapterTitles: (string | null)[]
   coverPath: string | null
+  /** Idioma do livro (dc:language), para a hifenização do texto justificado. */
+  language?: string | null
 }
 
 const HTML_TYPES = new Set(['application/xhtml+xml', 'text/html', 'application/xml'])
@@ -53,7 +55,7 @@ export async function readEpub(zip: BookFiles): Promise<EpubPackage> {
     // Sem sumário legível: os capítulos ficam sem título.
   }
   const title = opf.title?.trim() || null
-  return { title, chapters, chapterTitles: chapters.map((c) => toc.get(c) ?? null), coverPath }
+  return { title, chapters, chapterTitles: chapters.map((c) => toc.get(c) ?? null), coverPath, language: opf.language }
 }
 
 export function rootFile(xml: string): string | null {
@@ -70,6 +72,7 @@ export function parseOpf(xml: string) {
   let title: string | null = null
   let coverId: string | null = null
   let tocId: string | null = null
+  let language: string | null = null
   const manifest = new Map<string, ManifestItem>()
   const spine: string[] = []
   walk(doc, {
@@ -77,6 +80,9 @@ export function parseOpf(xml: string) {
       switch (e.localName) {
         case 'title':
           if (title === null) title = e.textContent ?? ''
+          return true
+        case 'language':
+          if (language === null) language = e.textContent?.trim() || null
           return true
         case 'meta':
           if (e.getAttribute('name') === 'cover') coverId = e.getAttribute('content')
@@ -100,7 +106,7 @@ export function parseOpf(xml: string) {
       }
     }
   })
-  return { title: title as string | null, manifest, spine, coverId: coverId as string | null, tocId: tocId as string | null }
+  return { title: title as string | null, manifest, spine, coverId: coverId as string | null, tocId: tocId as string | null, language: language as string | null }
 }
 
 /** EPUB 2: navPoint > navLabel > text, e content@src. O primeiro título de cada arquivo vence. */

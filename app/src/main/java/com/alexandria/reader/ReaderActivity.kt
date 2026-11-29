@@ -83,7 +83,7 @@ class ReaderActivity : Activity(), ReaderHost {
             "pdf" -> PageViewer.pdf(this)
             "cbz", "cbr" -> PageViewer.comic(this)
             "djvu" -> PageViewer.djvu(this)
-            "mobi" -> EpubViewer(this) { BookFiles.mobiAsEpub(this, it) }
+            "mobi" -> EpubViewer(this, mobi = true) { BookFiles.mobiAsEpub(this, it) }
             "txt" -> TextViewer.txt(this)
             "docx" -> TextViewer.docx(this)
             "epub" -> EpubViewer(this)

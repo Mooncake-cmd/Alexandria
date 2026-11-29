@@ -180,6 +180,7 @@ data class Comfort(
                        line-height: $spacing !important; letter-spacing: ${letters}em !important; word-wrap: break-word; }
                 p, li, blockquote, dd, dt, td, span, div { line-height: inherit !important; letter-spacing: inherit !important; }
                 p, li, blockquote { text-align: $align !important; }
+                ${if (c.justify) "p, li, blockquote { -webkit-hyphens: auto; hyphens: auto; }" else ""}
                 $family
                 * { color: inherit; background-color: transparent; }
                 a { color: ${css(t.link)} !important; }

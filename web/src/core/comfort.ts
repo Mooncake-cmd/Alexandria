@@ -187,6 +187,7 @@ body { margin: 0 auto !important; padding: 20px ${MARGINS[c.margin].percent}% 48
        line-height: ${c.lineSpacing / 100} !important; letter-spacing: ${c.letterSpacing / 100}em !important; word-wrap: break-word; }
 p, li, blockquote, dd, dt, td, span, div { line-height: inherit !important; letter-spacing: inherit !important; }
 p, li, blockquote { text-align: ${align} !important; }
+${c.justify ? 'p, li, blockquote { -webkit-hyphens: auto; hyphens: auto; }' : ''}
 ${family}
 * { color: inherit; background-color: transparent; }
 a { color: ${hex(t.link)} !important; }

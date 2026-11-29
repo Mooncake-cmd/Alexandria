@@ -94,4 +94,31 @@ class BookHelpersTest {
         // Bitmap de origem desconhecida: desenha de novo.
         assertTrue(needsRender(true, null, 1080))
     }
+
+    @Test
+    fun legacyMobiAttributesBecomeCss() {
+        val html = "<html><head><title>x</title></head><body>" +
+            "<p width=\"2em\" height=\"1em\" align=\"justify\">Um</p>" +
+            "<p width='-20pt' style='color: red;'>Dois</p>" +
+            "<div height=\"3\"></div><p>Três</p><img width=\"100\" src=\"a.jpg\"/></body></html>"
+        val out = MobiLegacy.upgrade(html)
+        assertTrue(out, out.contains("<p align=\"justify\" style=\"text-indent: 2em; margin-top: 1em\">Um</p>"))
+        assertTrue(out, out.contains("style=\"text-indent: -20pt; margin-left: 20pt; color: red\">Dois"))
+        assertTrue(out, out.contains("<div style=\"margin-top: 3px\"></div>"))
+        // Imagens guardam a largura; o estilo padrão dos leitores de MOBI entra no <head>.
+        assertTrue(out, out.contains("<img width=\"100\""))
+        assertTrue(out, out.contains("<style>${MobiLegacy.BASE_CSS}</style></head>"))
+        // Livro com CSS próprio (MOBI novo, AZW3): só os atributos.
+        val styled = "<html><head><link rel=\"stylesheet\" href=\"a.css\"/></head><body><p>x</p></body></html>"
+        assertEquals(styled, MobiLegacy.upgrade(styled))
+        assertEquals(null, MobiLegacy.withUnit("auto"))
+    }
+
+    @Test
+    fun chapterGetsTheBookLanguageForHyphenation() {
+        assertEquals("<html lang=\"pt-BR\" xml:lang=\"pt-BR\"><body/></html>", EpubHtml.withLanguage("<html><body/></html>", "pt_BR"))
+        val own = "<html xml:lang=\"en\"><body/></html>"
+        assertEquals(own, EpubHtml.withLanguage(own, "pt"))
+        assertEquals("<html><body/></html>", EpubHtml.withLanguage("<html><body/></html>", null))
+    }
 }

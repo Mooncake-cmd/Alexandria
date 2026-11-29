@@ -1,6 +1,7 @@
 import { unzlibSync } from 'fflate'
 import { ZipArchive } from '../core/zip'
 import { readEpub } from '../core/epub'
+import { setLanguage, upgradeMobiDoc } from '../core/mobiLegacy'
 import { dirOf, resolveZipPath } from '../core/library'
 
 /**
@@ -106,6 +107,7 @@ export async function openEpub(file: Blob): Promise<ReflowBook> {
       const base = dirOf(path)
       const { doc, xml } = parseChapter(await zip.text(path))
       sanitize(doc)
+      setLanguage(doc, book.language)
       const resolve = (href: string) => resolveZipPath(base, href)
       for (const el of Array.from(doc.querySelectorAll('img[src], source[src], video[src], audio[src], input[src]'))) {
         const src = el.getAttribute('src')!
@@ -178,6 +180,8 @@ export async function openMobi(file: Blob): Promise<ReflowBook> {
   const { MOBI, isMOBI } = (await import('foliate-js/mobi.js')) as typeof import('foliate-js/mobi.js')
   if (!(await isMOBI(file))) throw new Error('Este arquivo não é um MOBI/AZW3 válido.')
   const book = await new MOBI({ unzlib: unzlibSync }).open(file)
+  const rawLanguage = book.metadata?.language as unknown
+  const language = (Array.isArray(rawLanguage) ? rawLanguage[0] : rawLanguage) as string | undefined
   const sections = book.sections as { load: () => Promise<string>; linear?: string }[]
   const titles: (string | null)[] = sections.map(() => null)
   const toc = (book.toc ?? []) as { label: string; href: string; subitems?: unknown[] }[]
@@ -194,6 +198,10 @@ export async function openMobi(file: Blob): Promise<ReflowBook> {
     const text = await (await fetch(url)).text()
     const { doc, xml } = parseChapter(text)
     sanitize(doc)
+    // O foliate-js põe um <style> só com "blockquote" nos MOBI antigos; CSS do livro é outra coisa.
+    const ownCss = !!doc.querySelector('link[rel~="stylesheet"]') || Array.from(doc.querySelectorAll('style')).some((s) => !/^\s*blockquote\s*\{/.test(s.textContent ?? ''))
+    upgradeMobiDoc(doc, ownCss)
+    setLanguage(doc, language)
     return { html: serialize(doc, xml), type: xml ? 'application/xhtml+xml' : 'text/html' }
   }
   const texts = new Map<number, string>()

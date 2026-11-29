@@ -208,4 +208,13 @@ class ZipFormatsTest {
     fun comicWithoutImagesFails() {
         ComicSource(ZipFile(writeZip(folder.newFile("f.cbz"), mapOf("leia.txt" to "x"))))
     }
+
+    @Test
+    fun opfLanguageIsRead() {
+        val opf = """<package xmlns="http://www.idpf.org/2007/opf"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+            <dc:title>T</dc:title><dc:language>pt-BR</dc:language></metadata><manifest/><spine/></package>"""
+        assertEquals("pt-BR", EpubPackage.parseOpf(opf.byteInputStream()).language)
+        val bad = opf.replace("pt-BR", "Português")
+        assertEquals(null, EpubPackage.parseOpf(bad.byteInputStream()).language)
+    }
 }

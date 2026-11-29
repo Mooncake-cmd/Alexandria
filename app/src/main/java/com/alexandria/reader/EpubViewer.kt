@@ -33,6 +33,8 @@ class BookWebView(context: Context) : WebView(context) {
  */
 class EpubViewer(
     host: ReaderHost,
+    /** MOBI convertido: os atributos de formatação do MOBI antigo viram CSS ([MobiLegacy]). */
+    private val mobi: Boolean = false,
     /** Arquivo EPUB a abrir (roda em thread de fundo). MOBI/AZW3 chegam aqui já convertidos. */
     private val epubFile: (LibraryItem) -> java.io.File = { item -> BookFiles.localCopy(host.activity, item) }
 ) : BookViewer(host) {
@@ -423,7 +425,7 @@ class EpubViewer(
                     file.getInputStream(entry).use { input ->
                         // Termos do glossário viram <span class="alx-term"> antes do preparo do HTML.
                         val marked = Glossary.markHtml(String(input.readBytes(), Charsets.UTF_8), terms)
-                        EpubHtml.prepare(marked, css)
+                        EpubHtml.prepare(bookHtml(marked), css)
                     }
                 }
             } catch (e: Exception) {
@@ -662,7 +664,11 @@ class EpubViewer(
      * qualquer script do livro) e o estilo de leitura do app no fim (vence o CSS do livro).
      */
     private fun prepareHtml(bytes: ByteArray, css: String): String =
-        EpubHtml.prepare(String(bytes, Charsets.UTF_8), css)
+        EpubHtml.prepare(bookHtml(String(bytes, Charsets.UTF_8)), css)
+
+    /** Ajustes no HTML do livro: idioma (para hifenizar) e, no MOBI antigo, a formatação em CSS. */
+    private fun bookHtml(html: String): String =
+        EpubHtml.withLanguage(if (mobi) MobiLegacy.upgrade(html) else html, book?.language)
 
     /** Fontes do próprio app (Atkinson Hyperlegible), pedidas pelo CSS de leitura. */
     private fun appFont(name: String): WebResourceResponse {
