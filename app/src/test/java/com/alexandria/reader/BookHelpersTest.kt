@@ -121,4 +121,27 @@ class BookHelpersTest {
         assertEquals(own, EpubHtml.withLanguage(own, "pt"))
         assertEquals("<html><body/></html>", EpubHtml.withLanguage("<html><body/></html>", null))
     }
+
+    @Test
+    fun oldMobiSplitKeepsEveryPieceAndFixesLinks() {
+        val html = "<html><head><title>t</title></head><body><p>Um <a href=\"#b\">ir</a></p><mbp:pagebreak/>" +
+            "<p id=\"b\">Dois</p><mbp:pagebreak /><mbp:pagebreak/><h2>T&amp;rês</h2></body></html>"
+        val pieces = MobiChapters.split(html)!!
+        // Quebras seguidas dão um capítulo vazio: o mesmo número de capítulos que o site.
+        assertEquals(4, pieces.size)
+        assertEquals("<html><head><title>t</title></head><body><p>Um <a href=\"#b\">ir</a></p></body></html>", pieces[0])
+        val linked = MobiChapters.relink(pieces, "part.html")
+        assertTrue(linked[0], linked[0].contains("href=\"part-001.html#b\""))
+        assertEquals("T&rês", MobiChapters.title(pieces[3]))
+        assertEquals(null, MobiChapters.split("<html><body><p>sem quebra</p></body></html>"))
+        val opf = "<manifest><item id=\"p\" href=\"part.html\" media-type=\"application/xhtml+xml\"/></manifest><spine><itemref idref=\"p\"/></spine>"
+        assertEquals(
+            "<manifest><item id=\"p\" href=\"part.html\" media-type=\"application/xhtml+xml\"/>" +
+                "<item id=\"p-001\" href=\"part-001.html\" media-type=\"application/xhtml+xml\"/></manifest>" +
+                "<spine><itemref idref=\"p\"/><itemref idref=\"p-001\"/></spine>",
+            MobiChapters.opfWithPieces(opf, "part.html", 2)
+        )
+        val ncx = MobiChapters.ncxWithPieces("<ncx><navMap><navPoint><content src=\"part.html#b\"/></navPoint></navMap></ncx>", "part.html", linked)
+        assertTrue(ncx, ncx.contains("src=\"part-001.html#b\""))
+    }
 }

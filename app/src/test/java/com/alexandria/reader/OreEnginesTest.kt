@@ -78,6 +78,31 @@ class OreEnginesTest {
     }
 
     @Test
+    fun oldMobiIsSplitIntoChaptersAtPageBreaks() {
+        val engine = start("eramobi")
+        val raw = File(folder.root, "antigo.raw.epub")
+        OreFormats.mobiToEpub(engine, sample("antigo-mobi6.mobi"), raw)
+        val epub = File(folder.root, "antigo.epub")
+        MobiChapters.splitEpub(raw, epub)
+        ZipFile(epub).use { zip ->
+            val book = EpubPackage.read(zip)
+            // Duas quebras de página: três capítulos, como o site (foliate-js) divide.
+            assertEquals(listOf("OEBPS/part00000.html", "OEBPS/part00000-001.html", "OEBPS/part00000-002.html"), book.chapters)
+            assertEquals(listOf("Capítulo um", "Capítulo dois", "Capítulo três"), book.chapterTitles)
+            assertEquals("pt-br", book.language)
+            val text = { path: String -> zip.getInputStream(zip.getEntry(path)).use { String(it.readBytes()) } }
+            val first = text(book.chapters[0])
+            // O link para o capítulo dois aponta para o arquivo dele; as quebras somem.
+            assertTrue(first, first.contains("href=\"part00000-001.html#"))
+            assertTrue(first, !first.contains("pagebreak") && first.endsWith("</body></html>"))
+            assertTrue(text(book.chapters[2]).contains("Fim."))
+            assertEquals("mimetype", zip.entries().nextElement().name)
+            // E a formatação do MOBI antigo vira CSS na hora de mostrar.
+            assertTrue(MobiLegacy.upgrade(first).contains("style=\"text-indent: 2em\""))
+        }
+    }
+
+    @Test
     fun brokenMobiFailsCleanly() {
         val engine = start("eramobi")
         val bogus = File(folder.root, "falso.mobi").apply { writeText("isto não é um mobi") }

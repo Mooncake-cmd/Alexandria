@@ -178,10 +178,23 @@ object BookFiles {
      * cache, junto da cópia local. Roda em thread de fundo.
      */
     fun mobiAsEpub(context: Context, item: LibraryItem): File = locked(item.id) {
-        val epub = File(booksDir(context), "${item.id}.mobi.epub")
+        // v2: MOBI antigo dividido em capítulos (MobiChapters). A conversão anterior é refeita.
+        val epub = File(booksDir(context), "${item.id}.mobi2.epub")
         if (epub.length() > 0) return@locked epub
+        File(booksDir(context), "${item.id}.mobi.epub").delete()
         val source = localCopy(context, item)
-        OreEngine.start(context, "eramobi").use { engine -> OreFormats.mobiToEpub(engine, source, epub) }
+        val raw = File(booksDir(context), "${item.id}.mobi.raw.epub")
+        try {
+            OreEngine.start(context, "eramobi").use { engine -> OreFormats.mobiToEpub(engine, source, raw) }
+            try {
+                MobiChapters.splitEpub(raw, epub)
+            } catch (e: Exception) {
+                // Divisão falhou: fica o livro num capítulo só, como antes.
+                raw.copyTo(epub, overwrite = true)
+            }
+        } finally {
+            raw.delete()
+        }
         epub
     }
 

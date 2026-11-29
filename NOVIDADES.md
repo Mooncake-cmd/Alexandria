@@ -3,6 +3,10 @@
 Cada seção vira o texto da Release no GitHub e aparece no aviso de atualização do app.
 A versão mais nova fica em cima.
 
+## 0.30.1
+- MOBI antigo dividido em capítulos no app, nas quebras de página do próprio livro (antes era um capítulo só). Os capítulos ganham o nome do título que abre cada um, e os botões "‹ Cap." e "Cap. ›" e o sumário passam a funcionar nesses livros. O site já dividia assim; agora app e site têm os mesmos capítulos, e a posição sincronizada cai no mesmo lugar.
+- Na primeira vez que um MOBI antigo for aberto depois da atualização, ele é preparado de novo (alguns segundos) e pode abrir um pouco antes ou depois de onde você parou.
+
 ## 0.30.0
 - MOBI como nos leitores de Kindle (e no ReadEra): parágrafos com recuo na primeira linha e sem espaço extra entre eles, letra com serifa quando o livro não escolhe outra, e os recuos e espaços que o próprio livro marca. Vale para os MOBI antigos (sem CSS), no app e no site.
 - Texto justificado agora quebra as palavras com hífen, sem os buracos entre as palavras (EPUB e MOBI, no idioma do livro). Para justificar: no livro, menu ⋮ → Conforto visual… → Tipografia → Alinhamento → Justificado.

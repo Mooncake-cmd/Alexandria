@@ -11,8 +11,8 @@ android {
         applicationId = "com.alexandria.reader"
         minSdk = 23
         targetSdk = 35
-        versionCode = 39
-        versionName = "0.30.0"
+        versionCode = 40
+        versionName = "0.30.1"
     }
 
     ndkVersion = "27.0.12077973"
