@@ -23,6 +23,13 @@ A fonte de leitura **Atkinson Hyperlegible** (© 2020 Braille Institute of Ameri
 5.3.0 e está em `app/src/main/assets/fonts` (subconjunto latino; os arquivos `.ttf` foram convertidos dos `.woff` originais, sem
 alterar os desenhos). Licença: **SIL Open Font License 1.1**, em `app/src/main/assets/licenses/OFL-1.1-Atkinson.txt`.
 
+## Fontes Alice, Comfortaa, Merriweather, Noto Serif, Roboto e Roboto Condensed
+
+Fontes de leitura do Google Fonts, dos pacotes `@fontsource/*` 5.3.0 (`.woff2`, subconjunto latino) e `@expo-google-fonts/*`
+(`.ttf` do peso normal, reduzido com o fonttools aos mesmos caracteres latinos, para TXT e DOCX), sem alterar os desenhos. Estão em
+`app/src/main/assets/fonts` e `web/public/fonts`. Licença: **SIL Open Font License 1.1**, com os avisos de cada uma, em
+`app/src/main/assets/licenses/OFL-1.1-Fontes.txt`.
+
 ## Fontes Liberation
 
 As fontes **Liberation Serif, Sans e Mono** 2.1.5 (© 2010 Google Corporation; © 2012 Red Hat, Inc.), sem alterações, estão em

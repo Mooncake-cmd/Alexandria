@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks'
 import { epubCss, THEMES, hex, type Comfort } from '../core/comfort'
 import { resolutionOf, splitPosition, turnDirection } from '../core/pages'
-import { atkinsonFontFaces } from './fonts'
+import { readerFontFaces } from './fonts'
 import { ensureSpacer, FRAME_TOP, isLastPage, maskTop, nextPage, previousPage, snapToLine } from './framePager'
 import type { LinkTarget, ReflowBook } from './reflowBook'
 import { linkLooksLikeNote, nearestLink, noteContent, type LinkHit, type NoteContent } from './notes'
@@ -316,7 +316,7 @@ export function EpubReader({ book, paged, textSize, comfort, start, onPosition, 
     if (!w || !doc?.documentElement) return
     const style = doc.createElementNS('http://www.w3.org/1999/xhtml', 'style')
     style.setAttribute('id', 'alx-comfort')
-    style.textContent = `${epubCss(comfort, atkinsonFontFaces())}
+    style.textContent = `${epubCss(comfort, readerFontFaces())}
       html { font-size: ${Math.round((textSize / DEFAULT_TEXT_SIZE) * 100)}% !important; ${paged ? 'overflow: hidden !important;' : ''} }
       body { padding-top: ${paged ? FRAME_TOP + 10 : 20}px !important; }
       ::highlight(alx-search) { background-color: rgba(255, 213, 0, 0.55); }

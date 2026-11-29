@@ -3,6 +3,11 @@
 Cada seção vira o texto da Release no GitHub e aparece no aviso de atualização do app.
 A versão mais nova fica em cima.
 
+## 0.31.0
+- Sete cores de página novas, no app e no site: Dia (branco), Sépia, Sépia contrastada, Crepúsculo, Noite (preto com texto cinza), Noite contrastada (preto com branco) e Matrix (preto com verde). A Sépia que já existia passa a se chamar Sépia clara. Em PDF, DJVU e quadrinhos a página também muda de cor.
+- Seis fontes novas: Alice, Comfortaa, Merriweather, Noto Serif, Roboto e Roboto Condensed (EPUB, MOBI, TXT e DOCX). Vêm com o app e o site, então funcionam sem internet e em qualquer computador. No livro: menu ⋮ → Conforto visual… → Cor da página / Fonte.
+- Site: a fonte Atkinson Hyperlegible agora também vale no TXT e no DOCX.
+
 ## 0.30.1
 - MOBI antigo dividido em capítulos no app, nas quebras de página do próprio livro (antes era um capítulo só). Os capítulos ganham o nome do título que abre cada um, e os botões "‹ Cap." e "Cap. ›" e o sumário passam a funcionar nesses livros. O site já dividia assim; agora app e site têm os mesmos capítulos, e a posição sincronizada cai no mesmo lugar.
 - Na primeira vez que um MOBI antigo for aberto depois da atualização, ele é preparado de novo (alguns segundos) e pode abrir um pouco antes ou depois de onde você parou.

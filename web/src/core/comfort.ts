@@ -2,10 +2,17 @@
 
 export const THEMES = {
   CLARO: { label: 'Claro', background: 0xf5f2eb, text: 0x162234, link: 0xb78942, dark: false },
-  SEPIA: { label: 'Sépia', background: 0xf4ecd8, text: 0x5b4636, link: 0x9a6a2f, dark: false },
+  DIA: { label: 'Dia', background: 0xffffff, text: 0x111111, link: 0x8a5a10, dark: false },
+  SEPIA: { label: 'Sépia clara', background: 0xf4ecd8, text: 0x5b4636, link: 0x9a6a2f, dark: false },
+  SEPIA_MEDIA: { label: 'Sépia', background: 0xefdfc6, text: 0x5b4532, link: 0x8a5a20, dark: false },
+  SEPIA_CONTRASTADA: { label: 'Sépia contrastada', background: 0xefdfc6, text: 0x2b1d10, link: 0x7a4a10, dark: false },
   CINZA: { label: 'Cinza suave', background: 0xddddd8, text: 0x333333, link: 0x8a6a30, dark: false },
+  CREPUSCULO: { label: 'Crepúsculo', background: 0x333333, text: 0xa8a8a8, link: 0xc9a46a, dark: true },
   ESCURO_SUAVE: { label: 'Escuro suave', background: 0x2b2b2b, text: 0xc8c8c2, link: 0xc9a46a, dark: true },
-  ESCURO: { label: 'Escuro', background: 0x12161c, text: 0xd6d0c4, link: 0xc69a52, dark: true }
+  ESCURO: { label: 'Escuro', background: 0x12161c, text: 0xd6d0c4, link: 0xc69a52, dark: true },
+  NOITE: { label: 'Noite', background: 0x000000, text: 0xb4b4b4, link: 0xc69a52, dark: true },
+  NOITE_CONTRASTADA: { label: 'Noite contrastada', background: 0x000000, text: 0xffffff, link: 0xe0b060, dark: true },
+  MATRIX: { label: 'Matrix', background: 0x000000, text: 0x1fa81f, link: 0x7cfc7c, dark: true }
 } as const
 export type Theme = keyof typeof THEMES
 
@@ -38,13 +45,23 @@ export const LINE_WIDTHS = {
 } as const
 export type LineWidth = keyof typeof LINE_WIDTHS
 
-export const FONTS = {
+/**
+ * Fontes de leitura. As que têm `file` vêm com o site (public/fonts: `<file>-<peso>-<estilo>.woff2`),
+ * com o nome `family` no CSS (as mesmas do app).
+ */
+export const FONTS: Record<string, { label: string; css: string | null; file?: string; family?: string; faces?: readonly string[] }> = {
   ORIGINAL: { label: 'Original do livro', css: null },
   SERIFADA: { label: 'Serifada', css: "Georgia, 'Noto Serif', serif" },
   SEM_SERIFA: { label: 'Sem serifa', css: "system-ui, 'Segoe UI', Roboto, 'Noto Sans', sans-serif" },
-  ATKINSON: { label: 'Atkinson Hyperlegible', css: "'Atkinson Hyperlegible', sans-serif" }
-} as const
-export type Font = keyof typeof FONTS
+  ATKINSON: { label: 'Atkinson Hyperlegible', css: "'Atkinson Hyperlegible', sans-serif", file: 'atkinson', family: 'Atkinson Hyperlegible', faces: ['400-normal', '700-normal', '400-italic', '700-italic'] },
+  ALICE: { label: 'Alice', css: "'Alx Alice', serif", file: 'alice', family: 'Alx Alice', faces: ['400-normal'] },
+  COMFORTAA: { label: 'Comfortaa', css: "'Alx Comfortaa', sans-serif", file: 'comfortaa', family: 'Alx Comfortaa', faces: ['400-normal', '700-normal'] },
+  MERRIWEATHER: { label: 'Merriweather', css: "'Alx Merriweather', serif", file: 'merriweather', family: 'Alx Merriweather', faces: ['400-normal', '700-normal', '400-italic', '700-italic'] },
+  NOTO_SERIF: { label: 'Noto Serif', css: "'Alx Noto Serif', serif", file: 'noto-serif', family: 'Alx Noto Serif', faces: ['400-normal', '700-normal', '400-italic', '700-italic'] },
+  ROBOTO: { label: 'Roboto', css: "'Alx Roboto', sans-serif", file: 'roboto', family: 'Alx Roboto', faces: ['400-normal', '700-normal', '400-italic', '700-italic'] },
+  ROBOTO_CONDENSED: { label: 'Roboto Condensed', css: "'Alx Roboto Condensed', sans-serif", file: 'roboto-condensed', family: 'Alx Roboto Condensed', faces: ['400-normal', '700-normal', '400-italic', '700-italic'] }
+}
+export type Font = 'ORIGINAL' | 'SERIFADA' | 'SEM_SERIFA' | 'ATKINSON' | 'ALICE' | 'COMFORTAA' | 'MERRIWEATHER' | 'NOTO_SERIF' | 'ROBOTO' | 'ROBOTO_CONDENSED'
 
 export const RULER_OUTSIDE = { NORMAL: 'Normal', ESCURECER: 'Escurecer', FOCO: 'Preto (modo foco)' } as const
 export type RulerOutside = keyof typeof RULER_OUTSIDE
@@ -172,7 +189,7 @@ export function sidePadding(viewWidth: number, textSizePx: number, marginPx: num
   return Math.max(marginPx, Math.trunc((viewWidth - maxLine) / 2))
 }
 
-/** CSS de leitura do EPUB/MOBI com tema e tipografia. `fontFaces` declara a Atkinson. */
+/** CSS de leitura do EPUB/MOBI com tema e tipografia. `fontFaces` declara as fontes que vêm com o site. */
 export function epubCss(c: Comfort, fontFaces: string): string {
   const t = THEMES[c.theme]
   const align = c.justify ? 'justify' : 'left'
@@ -181,7 +198,7 @@ export function epubCss(c: Comfort, fontFaces: string): string {
   const fontCss = FONTS[c.font].css
   const family = fontCss ? `body, p, div, span, li, td, blockquote, h1, h2, h3, h4, h5, h6 { font-family: ${fontCss} !important; }` : ''
   return `
-${c.font === 'ATKINSON' ? fontFaces : ''}
+${FONTS[c.font].file ? fontFaces : ''}
 html, body { background: ${hex(t.background)} !important; color: ${hex(t.text)} !important; }
 body { margin: 0 auto !important; padding: 20px ${MARGINS[c.margin].percent}% 48px !important; ${maxWidth}
        line-height: ${c.lineSpacing / 100} !important; letter-spacing: ${c.letterSpacing / 100}em !important; word-wrap: break-word; }

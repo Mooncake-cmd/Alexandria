@@ -39,10 +39,17 @@ data class Comfort(
 ) {
     enum class Theme(val label: String, val background: Int, val text: Int, val link: Int, val dark: Boolean) {
         CLARO("Claro", 0xFFF5F2EB.toInt(), 0xFF162234.toInt(), 0xFFB78942.toInt(), false),
-        SEPIA("Sépia", 0xFFF4ECD8.toInt(), 0xFF5B4636.toInt(), 0xFF9A6A2F.toInt(), false),
+        DIA("Dia", 0xFFFFFFFF.toInt(), 0xFF111111.toInt(), 0xFF8A5A10.toInt(), false),
+        SEPIA("Sépia clara", 0xFFF4ECD8.toInt(), 0xFF5B4636.toInt(), 0xFF9A6A2F.toInt(), false),
+        SEPIA_MEDIA("Sépia", 0xFFEFDFC6.toInt(), 0xFF5B4532.toInt(), 0xFF8A5A20.toInt(), false),
+        SEPIA_CONTRASTADA("Sépia contrastada", 0xFFEFDFC6.toInt(), 0xFF2B1D10.toInt(), 0xFF7A4A10.toInt(), false),
         CINZA("Cinza suave", 0xFFDDDDD8.toInt(), 0xFF333333.toInt(), 0xFF8A6A30.toInt(), false),
+        CREPUSCULO("Crepúsculo", 0xFF333333.toInt(), 0xFFA8A8A8.toInt(), 0xFFC9A46A.toInt(), true),
         ESCURO_SUAVE("Escuro suave", 0xFF2B2B2B.toInt(), 0xFFC8C8C2.toInt(), 0xFFC9A46A.toInt(), true),
-        ESCURO("Escuro", 0xFF12161C.toInt(), 0xFFD6D0C4.toInt(), 0xFFC69A52.toInt(), true)
+        ESCURO("Escuro", 0xFF12161C.toInt(), 0xFFD6D0C4.toInt(), 0xFFC69A52.toInt(), true),
+        NOITE("Noite", 0xFF000000.toInt(), 0xFFB4B4B4.toInt(), 0xFFC69A52.toInt(), true),
+        NOITE_CONTRASTADA("Noite contrastada", 0xFF000000.toInt(), 0xFFFFFFFF.toInt(), 0xFFE0B060.toInt(), true),
+        MATRIX("Matrix", 0xFF000000.toInt(), 0xFF1FA81F.toInt(), 0xFF7CFC7C.toInt(), true)
     }
 
     enum class Tint(val label: String, val rgb: Int) {
@@ -66,11 +73,21 @@ data class Comfort(
         LIVRE("Livre", 0), LARGA("~75 caracteres", 75), MEDIA("~65 caracteres", 65), ESTREITA("~55 caracteres", 55)
     }
 
-    enum class Font(val label: String, val css: String?) {
+    /**
+     * Fonte de leitura. As que têm [file] vêm com o app (assets/fonts: `<file>-<peso>-<estilo>.woff2`
+     * para EPUB/MOBI e `<file>-regular.ttf` para TXT/DOCX) com o nome [family] no CSS.
+     */
+    enum class Font(val label: String, val css: String?, val file: String? = null, val family: String? = null, val faces: List<String> = emptyList()) {
         ORIGINAL("Original do livro", null),
         SERIFADA("Serifada", "Georgia, 'Noto Serif', serif"),
         SEM_SERIFA("Sem serifa", "Roboto, 'Noto Sans', sans-serif"),
-        ATKINSON("Atkinson Hyperlegible", "'Atkinson Hyperlegible', sans-serif")
+        ATKINSON("Atkinson Hyperlegible", "'Atkinson Hyperlegible', sans-serif", "atkinson", "Atkinson Hyperlegible", listOf("400-normal", "700-normal", "400-italic", "700-italic")),
+        ALICE("Alice", "'Alx Alice', serif", "alice", "Alx Alice", listOf("400-normal")),
+        COMFORTAA("Comfortaa", "'Alx Comfortaa', sans-serif", "comfortaa", "Alx Comfortaa", listOf("400-normal", "700-normal")),
+        MERRIWEATHER("Merriweather", "'Alx Merriweather', serif", "merriweather", "Alx Merriweather", listOf("400-normal", "700-normal", "400-italic", "700-italic")),
+        NOTO_SERIF("Noto Serif", "'Alx Noto Serif', serif", "noto-serif", "Alx Noto Serif", listOf("400-normal", "700-normal", "400-italic", "700-italic")),
+        ROBOTO("Roboto", "'Alx Roboto', sans-serif", "roboto", "Alx Roboto", listOf("400-normal", "700-normal", "400-italic", "700-italic")),
+        ROBOTO_CONDENSED("Roboto Condensed", "'Alx Roboto Condensed', sans-serif-condensed, sans-serif", "roboto-condensed", "Alx Roboto Condensed", listOf("400-normal", "700-normal", "400-italic", "700-italic"))
     }
 
     /** Fora da régua: [FOCO] deixa visível só o texto sob a faixa; o resto da página fica preto. */
@@ -174,7 +191,7 @@ data class Comfort(
             val spacing = c.lineSpacing / 100f
             val letters = c.letterSpacing / 100f
             return """
-                ${if (c.font == Font.ATKINSON) fontFaces else ""}
+                ${if (c.font.file != null) fontFaces else ""}
                 html, body { background: ${css(t.background)} !important; color: ${css(t.text)} !important; }
                 body { margin: 0 auto !important; padding: 20px ${c.margin.percent}% 48px !important; $maxWidth
                        line-height: $spacing !important; letter-spacing: ${letters}em !important; word-wrap: break-word; }

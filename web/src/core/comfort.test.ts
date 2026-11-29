@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   applyMatrix, DEFAULT_COMFORT, dimAlpha, epubCss, overlayAlpha, pageMatrix, rulerAlpha, sanitizeComfort, sidePadding,
-  svgMatrixValues, THEMES, TINTS, warmAlpha, type Comfort
+  FONTS, svgMatrixValues, THEMES, TINTS, warmAlpha, type Comfort
 } from './comfort'
 
 // Mesmos casos de ComfortMathTest do app (o brilho do site é só escurecimento, ver dimAlpha).
@@ -18,10 +18,12 @@ describe('conforto visual', () => {
   })
 
   it('temas escuros invertem a luz mantendo o matiz', () => {
-    for (const theme of ['ESCURO', 'ESCURO_SUAVE'] as const) {
+    for (const theme of (Object.keys(THEMES) as (keyof typeof THEMES)[]).filter((t) => THEMES[t].dark)) {
       const m = pageMatrix(theme)!
       expect(close(THEMES[theme].background, applyMatrix(m, 0xffffff))).toBe(true)
       expect(close(THEMES[theme].text, applyMatrix(m, 0x000000))).toBe(true)
+      // Matrix é verde por definição: só os outros mantêm o matiz.
+      if (theme === 'MATRIX') continue
       const [r, g, b] = rgb(applyMatrix(m, 0xd02020))
       expect(r > g + 30 && r > b + 30).toBe(true)
     }
@@ -67,5 +69,17 @@ describe('conforto visual', () => {
     expect(read.brightness).toBe(DEFAULT_COMFORT.brightness)
     expect(read.font).toBe('ORIGINAL')
     expect(read.justify).toBe(true)
+  })
+})
+
+describe('fontes que vêm com o site', () => {
+  it('cada uma tem os arquivos e o mesmo nome no CSS', async () => {
+    const { existsSync } = await import('node:fs')
+    for (const [key, f] of Object.entries(FONTS)) {
+      if (!f.file) continue
+      expect(f.css, key).toContain(`'${f.family}'`)
+      for (const face of f.faces ?? []) expect(existsSync(`public/fonts/${f.file}-${face}.woff2`), `${f.file}-${face}`).toBe(true)
+    }
+    expect(epubCss({ ...DEFAULT_COMFORT, font: 'ROBOTO_CONDENSED' }, '@font-face{y}')).toContain('@font-face{y}')
   })
 })

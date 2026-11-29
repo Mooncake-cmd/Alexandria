@@ -44,10 +44,12 @@ class ComfortMathTest {
 
     @Test
     fun darkThemesInvertLightnessButKeepHue() {
-        for (theme in listOf(Comfort.Theme.ESCURO, Comfort.Theme.ESCURO_SUAVE)) {
+        for (theme in Comfort.Theme.entries.filter { it.dark }) {
             val m = Comfort.pageMatrix(theme)!!
-            assertTrue("branco vira fundo", close(theme.background, Comfort.applyMatrix(m, 0xFFFFFFFF.toInt())))
-            assertTrue("preto vira texto", close(theme.text, Comfort.applyMatrix(m, 0xFF000000.toInt())))
+            assertTrue("$theme: branco vira fundo", close(theme.background, Comfort.applyMatrix(m, 0xFFFFFFFF.toInt())))
+            assertTrue("$theme: preto vira texto", close(theme.text, Comfort.applyMatrix(m, 0xFF000000.toInt())))
+            // Matrix é verde por definição: só os outros mantêm o matiz.
+            if (theme == Comfort.Theme.MATRIX) continue
             val (r, g, b) = rgb(Comfort.applyMatrix(m, 0xFFD02020.toInt()))
             assertTrue("vermelho continua avermelhado: $r $g $b", r > g + 30 && r > b + 30)
         }
@@ -283,12 +285,27 @@ class ComfortTest {
         ComfortPanel.show(activity)
         shadowOf(Looper.getMainLooper()).idle()
         val dialog = org.robolectric.shadows.ShadowDialog.getLatestDialog()
-        val chip = all(dialog.window!!.decorView).filterIsInstance<TextView>().first { it.text == "Sépia" }
+        val chip = all(dialog.window!!.decorView).filterIsInstance<TextView>().first { it.text == "Sépia clara" }
         chip.performClick()
         assertEquals(Comfort.Theme.SEPIA, ComfortStore.load(context).theme)
         val atkinson = all(dialog.window!!.decorView).filterIsInstance<TextView>().first { it.text == "Atkinson Hyperlegible" }
         atkinson.performClick()
         assertEquals(Comfort.Font.ATKINSON, ComfortStore.load(context).font)
         dialog.dismiss()
+    }
+
+    @Test
+    fun bundledFontsHaveFacesAndFiles() {
+        val faces = ReaderFonts.epubFontFaces("https://livro/")
+        for (font in Comfort.Font.entries.filter { it.file != null }) {
+            assertTrue("${font.name} sem @font-face", faces.contains("font-family: '${font.family}'"))
+            assertTrue("${font.name}: o CSS usa o nome do @font-face", font.css!!.contains("'${font.family}'"))
+            for (face in font.faces) {
+                val asset = "fonts/${font.file}-$face.woff2"
+                assertTrue("$asset faltando", java.io.File("src/main/assets/$asset").isFile)
+            }
+            assertTrue("${font.file}-regular.ttf faltando", java.io.File("src/main/assets/fonts/${font.file}-regular.ttf").isFile)
+        }
+        assertTrue(Comfort.epubCss(Comfort(font = Comfort.Font.MERRIWEATHER), faces).contains("'Alx Merriweather'"))
     }
 }

@@ -17,7 +17,8 @@ const LICENSES: [string, string][] = [
   ['fflate (ZIP) — MIT', 'fflate-MIT.txt'],
   ['Preact — MIT', 'preact-MIT.txt'],
   ['GramJS (nuvem pelo Telegram) — MIT', 'gramjs-MIT.txt'],
-  ['Fonte Atkinson Hyperlegible — SIL OFL 1.1', 'OFL-1.1-Atkinson.txt']
+  ['Fonte Atkinson Hyperlegible — SIL OFL 1.1', 'OFL-1.1-Atkinson.txt'],
+  ['Fontes Alice, Comfortaa, Merriweather, Noto Serif, Roboto e Roboto Condensed — SIL OFL 1.1', 'OFL-1.1-Fontes.txt']
 ]
 
 export function Settings() {

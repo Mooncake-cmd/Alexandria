@@ -2505,6 +2505,7 @@ class MainActivity : Activity() {
             "Common CLI viewer interface — Apache 2.0" to "Apache-2.0.txt",
             "libjpeg-turbo, libpng, libwebp, MiniZip, EasyBMP, FreeType, OpenJPEG" to "terceiros.txt",
             "Fonte Atkinson Hyperlegible — SIL OFL 1.1" to "OFL-1.1-Atkinson.txt",
+            "Fontes Alice, Comfortaa, Merriweather, Noto Serif, Roboto e Roboto Condensed — SIL OFL 1.1" to "OFL-1.1-Fontes.txt",
             "Fontes Liberation (PDFs sem fontes embutidas) — SIL OFL 1.1" to "OFL-1.1-Liberation.txt",
             "GramJS (nuvem pelo Telegram) — MIT" to "gramjs-MIT.txt"
         )

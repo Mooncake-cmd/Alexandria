@@ -131,9 +131,8 @@ object ComfortPanel {
     private var currentRuler: Boolean? = null
 
     private fun fontPreview(activity: Activity, font: Comfort.Font): Typeface = when (font) {
-        Comfort.Font.ORIGINAL, Comfort.Font.SERIFADA -> Typeface.SERIF
         Comfort.Font.SEM_SERIFA -> Typeface.SANS_SERIF
-        Comfort.Font.ATKINSON -> ReaderFonts.atkinson(activity) ?: Typeface.SANS_SERIF
+        else -> ReaderFonts.forText(activity, font)
     }
 
     private fun section(activity: Activity, parent: LinearLayout, title: String, subtitle: String?) {
@@ -253,34 +252,33 @@ object ComfortPanel {
 
 /** Fontes de leitura empacotadas no app. */
 object ReaderFonts {
-    private var regular: Typeface? = null
-    private var tried = false
+    private val loaded = HashMap<Comfort.Font, Typeface?>()
 
-    /** Atkinson Hyperlegible (Braille Institute, licença SIL OFL 1.1), ou null se não carregar. */
-    fun atkinson(context: android.content.Context): Typeface? {
-        if (!tried) {
-            tried = true
-            regular = try {
-                Typeface.createFromAsset(context.assets, "fonts/atkinson-regular.ttf")
+    /** A fonte que vem com o app (Atkinson, Alice, Merriweather…; SIL OFL 1.1), ou null se não carregar. */
+    @Synchronized
+    fun bundled(context: android.content.Context, font: Comfort.Font): Typeface? {
+        val file = font.file ?: return null
+        return loaded.getOrPut(font) {
+            try {
+                Typeface.createFromAsset(context.assets, "fonts/$file-regular.ttf")
             } catch (e: Exception) {
                 null
             }
         }
-        return regular
     }
 
     /** Fonte do texto (TXT/DOCX) para a escolha feita no painel. */
     fun forText(context: android.content.Context, font: Comfort.Font): Typeface = when (font) {
         Comfort.Font.ORIGINAL, Comfort.Font.SERIFADA -> Typeface.SERIF
         Comfort.Font.SEM_SERIFA -> Typeface.SANS_SERIF
-        Comfort.Font.ATKINSON -> atkinson(context) ?: Typeface.SANS_SERIF
+        else -> bundled(context, font) ?: if (font.css?.contains("sans-serif") == true) Typeface.SANS_SERIF else Typeface.SERIF
     }
 
-    /** @font-face da Atkinson para o EPUB, servida de dentro do app pelo endereço interno do livro. */
-    fun epubFontFaces(base: String): String = listOf(
-        Triple("400-normal", 400, "normal"), Triple("700-normal", 700, "normal"),
-        Triple("400-italic", 400, "italic"), Triple("700-italic", 700, "italic")
-    ).joinToString("\n") { (file, weight, style) ->
-        "@font-face { font-family: 'Atkinson Hyperlegible'; src: url('${base}__alexandria/fonts/atkinson-$file.woff2') format('woff2'); font-weight: $weight; font-style: $style; }"
-    }
+    /** @font-face das fontes do app para o EPUB, servidas de dentro do app pelo endereço interno do livro. */
+    fun epubFontFaces(base: String): String = Comfort.Font.entries.filter { it.file != null }.flatMap { font ->
+        font.faces.map { face ->
+            val (weight, style) = face.split('-')
+            "@font-face { font-family: '${font.family}'; src: url('${base}__alexandria/fonts/${font.file}-$face.woff2') format('woff2'); font-weight: $weight; font-style: $style; }"
+        }
+    }.joinToString("\n")
 }
