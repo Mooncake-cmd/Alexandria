@@ -8,6 +8,7 @@ import type { GlossaryTerm } from '../core/glossary'
 import type { SearchHit } from './ToolsPanel'
 import type { TextContent } from './textContent'
 import { MAX_TEXT_SIZE, MIN_TEXT_SIZE } from './prefs'
+import { wheelPixels } from '../core/rulerWheel'
 
 /** Margens da janela de leitura no modo páginas (como o padding da lista do app). */
 const WIN_TOP = 16
@@ -28,6 +29,8 @@ export interface TextReaderHandle {
 }
 
 interface Props {
+  /** Modo páginas com a régua ligada: a roda do mouse move a régua (true se ela ficou com a rolagem). */
+  onRulerWheel?: (pixels: number, turn: (direction: 1 | -1) => void) => boolean
   content: TextContent
   paged: boolean
   textSize: number
@@ -46,7 +49,9 @@ interface Props {
  * inteira e a próxima começa na linha seguinte (setas, Page Down, espaço, roda do mouse ou
  * clique duplo nas bordas). Rolagem contínua: rola livremente. A posição é uma fração do texto.
  */
-export function TextReader({ content, paged, textSize, comfort, start, onPosition, onTextSize, handle, terms = [], onTerm }: Props) {
+export function TextReader({ content, paged, textSize, comfort, start, onPosition, onTextSize, handle, terms = [], onTerm, onRulerWheel }: Props) {
+  const rulerWheel = useRef(onRulerWheel)
+  rulerWheel.current = onRulerWheel
   const scroller = useRef<HTMLDivElement>(null)
   const blocks = useRef<HTMLElement[]>([])
   const [mask, setMask] = useState<{ top: number; bottom: number }>({ top: 0, bottom: 1e6 })
@@ -299,6 +304,8 @@ export function TextReader({ content, paged, textSize, comfort, start, onPositio
     return () => window.removeEventListener('keydown', onKey)
   }, [paged, textSize, turn, restore])
 
+  const turnRef = useRef(turn)
+  turnRef.current = turn
   // Roda do mouse: só rola (nunca vira a página: no modo páginas, a página cabe na tela e a roda
   // não faz nada; páginas e capítulos mudam pelas setas, botões e bordas). Ctrl + roda muda a letra.
   useEffect(() => {
@@ -314,8 +321,11 @@ export function TextReader({ content, paged, textSize, comfort, start, onPositio
         }
         return
       }
-      // No modo páginas, rolar tiraria o texto do encaixe das colunas.
-      if (paged) e.preventDefault()
+      // No modo páginas, rolar tiraria o texto do encaixe das colunas; com a régua, a roda move a régua.
+      if (paged) {
+        e.preventDefault()
+        rulerWheel.current?.(wheelPixels(e, s.clientHeight), (d) => turnRef.current(d))
+      }
     }
     s.addEventListener('wheel', onWheel, { passive: false })
     return () => s.removeEventListener('wheel', onWheel)

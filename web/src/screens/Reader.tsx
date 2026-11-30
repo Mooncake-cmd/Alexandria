@@ -253,6 +253,7 @@ function TextBook({ item: initial, content, initialPrefs }: { item: LibraryItem;
     >
       {(api) => (
         <TextReader
+          onRulerWheel={api.rulerWheel}
           terms={api.terms}
           onTerm={api.onTerm}
           content={content}
@@ -329,6 +330,7 @@ function ReflowBookView({ item: initial, book, initialPrefs }: { item: LibraryIt
     >
       {(api) => (
         <EpubReader
+          onRulerWheel={api.rulerWheel}
           book={book}
           paged={prefs.paged}
           textSize={prefs.textSize}
@@ -423,6 +425,7 @@ function PageBookView({ item: initial, source, initialPrefs }: { item: LibraryIt
     >
       {(api) => (
         <PageReader
+          onRulerWheel={api.rulerWheel}
           terms={api.terms}
           onTerm={api.onTerm}
           source={source}

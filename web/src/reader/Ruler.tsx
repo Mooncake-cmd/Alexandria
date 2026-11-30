@@ -9,9 +9,11 @@ const HANDLE_MS = 3000
  * A alça à direita aparece ao passar o mouse sobre ela (ou por 3 s ao ligar) e é arrastada com o
  * mouse; Alt + ↑/↓ também move. O resto da régua não recebe cliques: o livro continua normal.
  */
-export function Ruler({ comfort, fraction, alwaysShowHandle, onMove }: {
+export function Ruler({ comfort, fraction, alwaysShowHandle, onMove, gliding = false }: {
   comfort: Comfort
   fraction: number
+  /** Movida pela roda do mouse: desliza suavemente até a nova posição. */
+  gliding?: boolean
   alwaysShowHandle: boolean
   onMove: (fraction: number) => void
 }) {
@@ -72,7 +74,7 @@ export function Ruler({ comfort, fraction, alwaysShowHandle, onMove }: {
   }
 
   return (
-    <div ref={box} class="ruler" aria-hidden={!alwaysShowHandle && !shown}>
+    <div ref={box} class={gliding ? 'ruler gliding' : 'ruler'} aria-hidden={!alwaysShowHandle && !shown}>
       <div class="ruler-outside" style={{ top: 0, height: `${top}px`, background: outside }} />
       <div class="ruler-band" style={{ top: `${top}px`, height: `${height}px`, background: rulerColor(comfort), borderBottom: `2px solid ${rulerEdgeColor(comfort)}` }} />
       <div class="ruler-outside" style={{ top: `${top + height}px`, bottom: 0, background: outside }} />

@@ -18,6 +18,8 @@ import { ComfortPanel } from './ComfortPanel'
 import { Ruler } from './Ruler'
 import { useReadingClock } from './useReadingClock'
 import type { ReadingPrefs } from './prefs'
+import { RULER_HEIGHTS } from '../core/comfort'
+import { wheelStep } from '../core/rulerWheel'
 
 export interface ChromeApi {
   /** Um clique simples no livro (fora de links e seleções): mostra/esconde os controles. */
@@ -35,6 +37,8 @@ export interface ChromeApi {
   note: (title: string, note: NoteContent, goTo: (() => void) | null) => void
   /** O livro pulou por um link: oferece "↩ Voltar" para [returnTo] (posição precisa). */
   jump: (returnTo: number) => void
+  /** Modo páginas: a roda do mouse move a régua (se ligada) e, passando da borda, vira a página. */
+  rulerWheel: (pixels: number, turn: (direction: 1 | -1) => void) => boolean
 }
 
 interface Props {
@@ -277,7 +281,39 @@ export function ReaderChrome({ title, prefs, onPrefs, typography, menu, headerEx
     return () => window.removeEventListener('keydown', listener)
   }, [])
 
+  // Régua movida pela roda do mouse: posição ao vivo (gravada quando a roda para).
+  const [rulerLive, setRulerLive] = useState(prefs.rulerY)
+  const rulerNow = useRef(prefs.rulerY)
+  const wheelOver = useRef(0)
+  const [gliding, setGliding] = useState(false)
+  const wheelTimers = useRef({ save: 0, glide: 0 })
+  useEffect(() => {
+    rulerNow.current = prefs.rulerY
+    setRulerLive(prefs.rulerY)
+  }, [prefs.rulerY])
+  const rulerWheel = (pixels: number, turn: (direction: 1 | -1) => void): boolean => {
+    const box = document.querySelector<HTMLElement>('.reader-main .ruler')
+    if (!prefs.ruler || !box || !pixels) return false
+    const step = wheelStep({ fraction: rulerNow.current, over: wheelOver.current }, pixels, box.clientHeight, RULER_HEIGHTS[prefs.comfort.rulerHeight].px, 150)
+    rulerNow.current = step.fraction
+    wheelOver.current = step.over
+    // Ao virar a página, a régua pula de uma borda para a outra sem deslizar pela página.
+    setGliding(step.turn === 0)
+    setRulerLive(step.fraction)
+    if (step.turn) turn(step.turn)
+    const timers = wheelTimers.current
+    clearTimeout(timers.save)
+    clearTimeout(timers.glide)
+    timers.glide = window.setTimeout(() => {
+      setGliding(false)
+      wheelOver.current = 0
+    }, 600)
+    timers.save = window.setTimeout(() => onPrefs({ rulerY: rulerNow.current }), 400)
+    return true
+  }
+
   const api: ChromeApi = {
+    rulerWheel,
     tap: () => {
       if (!clean) return
       // Espera para saber se não é um clique duplo (virar a página, zoom).
@@ -343,7 +379,7 @@ export function ReaderChrome({ title, prefs, onPrefs, typography, menu, headerEx
 
   const toggleRuler = (on: boolean) => {
     onPrefs({ ruler: on })
-    if (on) toast('Passe o mouse na alça à direita da régua e arraste para mover (ou Alt + setas). Espessura, cor e modo foco: Conforto visual.')
+    if (on) toast('No modo páginas, a roda do mouse move a régua (e vira a página no fim). Também dá para arrastar a alça à direita ou usar Alt + setas. Espessura, cor e modo foco: Conforto visual.')
   }
   const toggleFocus = () => {
     const focus = prefs.comfort.rulerOutside === 'FOCO' && prefs.ruler
@@ -418,7 +454,7 @@ export function ReaderChrome({ title, prefs, onPrefs, typography, menu, headerEx
             </div>
           )}
           {tools && <BookmarkCorner marked={here >= 0} onToggle={toggleBookmark} />}
-          {prefs.ruler && <Ruler comfort={prefs.comfort} fraction={prefs.rulerY} alwaysShowHandle={false} onMove={(y) => onPrefs({ rulerY: y })} />}
+          {prefs.ruler && <Ruler comfort={prefs.comfort} fraction={rulerLive} gliding={gliding} alwaysShowHandle={false} onMove={(y) => onPrefs({ rulerY: y })} />}
           {overlay}
         </main>
         {panel === 'search' && tools && <SearchPanel tools={tools} onClose={() => setPanelState(null)} />}

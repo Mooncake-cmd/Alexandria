@@ -508,3 +508,7 @@ a.primary { background: var(--ink); color: #fff; font-size: 14px; font-weight: 6
 .cloud-indicator.error .mark { color: #ffb4a8; }
 @keyframes cloud-pulse { 50% { opacity: 0.35; } }
 @media (prefers-reduced-motion: reduce) { .cloud-indicator.sending .mark { animation: none; } }
+
+/* Régua movida pela roda do mouse (modo páginas): desliza até a nova posição. */
+.ruler.gliding .ruler-band, .ruler.gliding .ruler-outside, .ruler.gliding .ruler-handle { transition: top 140ms ease-out, height 140ms ease-out; }
+@media (prefers-reduced-motion: reduce) { .ruler.gliding .ruler-band, .ruler.gliding .ruler-outside, .ruler.gliding .ruler-handle { transition: none; } }

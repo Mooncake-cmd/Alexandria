@@ -6,6 +6,7 @@ import type { GlossaryTerm } from '../core/glossary'
 import { fold } from '../core/text'
 import { searchRanges, setHighlight, termAtPoint, termRanges, textMap } from './textRanges'
 import type { SearchHit } from './ToolsPanel'
+import { wheelPixels } from '../core/rulerWheel'
 
 export interface PageReaderHandle {
   goTo: (page: number) => void
@@ -16,6 +17,8 @@ export interface PageReaderHandle {
 }
 
 interface Props {
+  /** Modo páginas com a régua ligada: a roda do mouse move a régua (true se ela ficou com a rolagem). */
+  onRulerWheel?: (pixels: number, turn: (direction: 1 | -1) => void) => boolean
   source: PageSource
   paged: boolean
   sideLock: boolean
@@ -38,7 +41,7 @@ const PAD = 12
  * ou clique duplo no meio; com zoom, roda e barras de rolagem movem a página. O bloqueio lateral
  * trava o movimento para os lados.
  */
-export function PageReader({ source, paged, sideLock, comfort, start, onPage, handle, terms = [], onTerm }: Props) {
+export function PageReader({ source, paged, sideLock, comfort, start, onPage, handle, terms = [], onTerm, onRulerWheel }: Props) {
   const scroll = useRef<HTMLDivElement>(null)
   const [area, setArea] = useState({ w: 0, h: 0 })
   const [zoom, setZoom] = useState(1)
@@ -231,7 +234,10 @@ export function PageReader({ source, paged, sideLock, comfort, start, onPage, ha
       if (e.ctrlKey || e.metaKey) {
         e.preventDefault()
         zoomTo(zoom * Math.exp(-e.deltaY * 0.0025), e.clientX, e.clientY)
+        return
       }
+      // Modo páginas sem zoom (a página inteira na tela): a roda move a régua, se estiver ligada.
+      if (paged && zoom <= 1.01 && onRulerWheel?.(wheelPixels(e, el.clientHeight), turn)) e.preventDefault()
     }
     el.addEventListener('wheel', onWheel, { passive: false })
     return () => el.removeEventListener('wheel', onWheel)

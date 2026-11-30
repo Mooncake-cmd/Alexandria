@@ -12,6 +12,7 @@ import { searchRanges, setHighlight, textMap } from './textRanges'
 import { fold } from '../core/text'
 import type { SearchHit } from './ToolsPanel'
 import { DEFAULT_TEXT_SIZE, MAX_TEXT_SIZE, MIN_TEXT_SIZE } from './prefs'
+import { wheelPixels } from '../core/rulerWheel'
 
 export interface EpubReaderHandle {
   position: () => number
@@ -30,6 +31,8 @@ export interface EpubReaderHandle {
 }
 
 interface Props {
+  /** Modo páginas com a régua ligada: a roda do mouse move a régua (true se ela ficou com a rolagem). */
+  onRulerWheel?: (pixels: number, turn: (direction: 1 | -1) => void) => boolean
   book: ReflowBook
   paged: boolean
   textSize: number
@@ -61,7 +64,7 @@ type Anchor = ((doc: Document) => Element | null) | null
  * internet), com o CSS de leitura do conforto visual. Modo páginas com linhas inteiras e
  * passagem automática de capítulo; rolagem contínua dentro do capítulo.
  */
-export function EpubReader({ book, paged, textSize, comfort, start, onPosition, onTextSize, handle, onTap, onDoubleTap, terms = [], onTerm, onSelection, onInteraction, onNote, onJump }: Props) {
+export function EpubReader({ book, paged, textSize, comfort, start, onPosition, onTextSize, handle, onTap, onDoubleTap, terms = [], onTerm, onSelection, onInteraction, onNote, onJump, onRulerWheel }: Props) {
   const frame = useRef<HTMLIFrameElement>(null)
   const [startChapter, startInside] = splitPosition(start / 10000, book.chapterCount, resolutionOf(start))
   const [chapter, setChapter] = useState(startChapter)
@@ -263,9 +266,12 @@ export function EpubReader({ book, paged, textSize, comfort, start, onPosition, 
       }
       return
     }
-    // Só rola, nunca vira a página nem o capítulo. No modo páginas a página cabe na tela: a roda não
-    // faz nada (rolar tiraria o texto do encaixe das colunas).
-    if (paged) e.preventDefault()
+    // Só rola, nunca vira a página sozinha. No modo páginas a página cabe na tela: a roda move a régua
+    // (se estiver ligada) e, sem ela, não faz nada (rolar tiraria o texto do encaixe das colunas).
+    if (paged) {
+      e.preventDefault()
+      onRulerWheel?.(wheelPixels(e, win()?.innerHeight ?? 800), turn)
+    }
   }
   /** Segue um link do livro: nota em janela, pulo no capítulo ou outro capítulo (com "Voltar"). */
   const followLink = async (hit: LinkHit) => {
