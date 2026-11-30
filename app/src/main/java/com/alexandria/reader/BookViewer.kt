@@ -109,6 +109,15 @@ abstract class BookViewer(protected val host: ReaderHost) {
     /** Gestos próprios (zoom, deslizar). Retorna true se consumiu o evento, null para seguir o normal. */
     open fun dispatchTouch(event: MotionEvent): Boolean? = null
 
+    /**
+     * Modo página por página: deslizar para cima ou para baixo move a régua (e não o livro). False
+     * quando o leitor rola (modo contínuo) ou o gesto vertical é dele agora (página ampliada).
+     */
+    open val rulerSwipes: Boolean get() = false
+
+    /** Vira a página (régua no fim ou no começo dela). Só é chamada quando [rulerSwipes]. */
+    open fun turnForRuler(direction: Int) = Unit
+
     open fun close() = Unit
 
     // ---------- peças de interface compartilhadas ----------

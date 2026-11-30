@@ -151,6 +151,17 @@ class ReadingRuler(context: Context, initialFraction: Float, private val onMoved
         return dragging
     }
 
+    /** Limites do centro da faixa (ela inteira na tela), como fração da altura. */
+    fun minFraction(): Float = if (height <= 0) 0f else (bandHeight / 2 / height).coerceAtMost(0.5f)
+    fun maxFraction(): Float = 1f - minFraction()
+
+    /** Move a régua (deslizar no modo página por página); [save] grava a posição. */
+    fun moveTo(value: Float, save: Boolean) {
+        fraction = value.coerceIn(0f, 1f)
+        invalidate()
+        if (save) onMoved(fraction)
+    }
+
     override fun onDetachedFromWindow() {
         removeCallbacks(hideHandle)
         super.onDetachedFromWindow()
@@ -159,5 +170,20 @@ class ReadingRuler(context: Context, initialFraction: Float, private val onMoved
     companion object {
         /** Quanto tempo a alça fica à vista depois do toque. */
         const val HANDLE_SECONDS = 3
+    }
+}
+
+/**
+ * Régua movida deslizando em qualquer lugar da tela (modo página por página): segue o dedo sem
+ * saltos. Passando do fim da página por mais de [overshoot] (fração da altura), a página vira e a
+ * régua vai para o topo; passando do topo, volta uma página com a régua embaixo.
+ */
+object RulerSwipe {
+    data class Step(val fraction: Float, val turn: Int)
+
+    fun step(wanted: Float, min: Float, max: Float, overshoot: Float): Step = when {
+        wanted > max + overshoot -> Step(min, 1)
+        wanted < min - overshoot -> Step(max, -1)
+        else -> Step(wanted.coerceIn(min, max), 0)
     }
 }

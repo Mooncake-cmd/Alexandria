@@ -250,6 +250,54 @@ class ComfortTest {
     }
 
     @Test
+    fun pagedModeSwipeMovesTheRulerAndTurnsThePageAtTheEnd() {
+        assertEquals(RulerSwipe.Step(0.5f, 0), RulerSwipe.step(0.5f, 0.05f, 0.95f, 0.1f))
+        assertEquals(RulerSwipe.Step(0.95f, 0), RulerSwipe.step(1.0f, 0.05f, 0.95f, 0.1f))
+        assertEquals(RulerSwipe.Step(0.05f, 1), RulerSwipe.step(1.1f, 0.05f, 0.95f, 0.1f))
+        assertEquals(RulerSwipe.Step(0.95f, -1), RulerSwipe.step(-0.1f, 0.05f, 0.95f, 0.1f))
+
+        context.getSharedPreferences("reader", Context.MODE_PRIVATE).edit().putBoolean("ruler_on", true).putFloat("ruler_y", 0.5f).putBoolean("paged_mode", true).commit()
+        val file = File(context.cacheDir, "longo.txt").apply { writeText((1..400).joinToString("\n\n") { "Parágrafo $it com algumas palavras para ocupar a linha inteira da tela." }) }
+        val controller = launch(add(file, "txt"))
+        val activity = controller.get()
+        val ruler = all(activity.window.decorView).filterIsInstance<ReadingRuler>().single()
+        val viewerField = ReaderActivity::class.java.getDeclaredField("viewer").apply { isAccessible = true }
+        val viewer = { viewerField.get(activity) as BookViewer }
+        waitUntil { viewer().loaded }
+        assertTrue(viewer().rulerSwipes)
+        val location = IntArray(2)
+        ruler.getLocationInWindow(location)
+        val x = location[0] + ruler.width / 3f
+        val y0 = location[1] + ruler.height * 0.5f
+        val start = SystemClock.uptimeMillis()
+        var t = start
+        val send = { action: Int, y: Float ->
+            t += 16
+            val e = MotionEvent.obtain(start, t, action, x, y, 0)
+            activity.dispatchTouchEvent(e)
+            e.recycle()
+        }
+        val before = viewer().exactPosition()
+        // Desliza para baixo: a régua desce junto com o dedo e a página fica.
+        send(MotionEvent.ACTION_DOWN, y0)
+        for (i in 1..10) send(MotionEvent.ACTION_MOVE, y0 + i * 10f)
+        // Segue o dedo a partir de onde o gesto foi reconhecido (sem pulo no começo).
+        assertTrue("régua desceu: ${ruler.fraction}", ruler.fraction > 0.55f && ruler.fraction <= 0.5f + 100f / ruler.height + 0.01f)
+        val mid = ruler.fraction
+        send(MotionEvent.ACTION_MOVE, y0 + 110f)
+        assertEquals(mid + 10f / ruler.height, ruler.fraction, 0.002f)
+        assertEquals(before, viewer().exactPosition())
+        // Continua descendo além do fim: a página vira e a régua volta para o topo.
+        for (i in 1..40) send(MotionEvent.ACTION_MOVE, y0 + 110f + i * 20f)
+        send(MotionEvent.ACTION_UP, y0 + 900f)
+        shadowOf(android.os.Looper.getMainLooper()).idle()
+        assertTrue("a página virou", viewer().exactPosition() > before)
+        assertTrue("régua no alto: ${ruler.fraction}", ruler.fraction < 0.5f)
+        assertEquals(ruler.fraction, ReadingPrefs.rulerY(activity), 0.001f)
+        controller.pause().stop().destroy()
+    }
+
+    @Test
     fun continuousModeZoomsWithDoubleTap() {
         val dir = File(System.getProperty("ore.hostEngines") ?: "")
         val present = File(dir, "eracomic").canExecute()

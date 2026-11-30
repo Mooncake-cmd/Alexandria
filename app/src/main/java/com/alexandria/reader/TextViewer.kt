@@ -280,6 +280,10 @@ class TextViewer(host: ReaderHost, private val load: (LibraryItem) -> TextConten
         if (delta != 0) scrollByAny(delta)
     }
 
+    override val rulerSwipes get() = paged
+
+    override fun turnForRuler(direction: Int) = turnPage(direction)
+
     /** Vira a página: a próxima começa na linha seguinte à última inteira desta. */
     private fun turnPage(direction: Int) {
         val top = windowTop()

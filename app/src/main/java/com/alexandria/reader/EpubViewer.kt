@@ -346,6 +346,10 @@ class EpubViewer(
         openChapter(index, 0.0, fragment)
     }
 
+    override val rulerSwipes get() = paged
+
+    override fun turnForRuler(direction: Int) = turnPage(direction)
+
     /** Rola uma tela; no fim (ou começo) do capítulo, passa para o próximo (ou o anterior, já no fim). */
     private fun turnPage(direction: Int) {
         if (!chapterReady) return

@@ -3,6 +3,9 @@
 Cada seção vira o texto da Release no GitHub e aparece no aviso de atualização do app.
 A versão mais nova fica em cima.
 
+## 0.33.0
+- Régua de leitura no modo página por página (EPUB, MOBI, TXT, DOCX, PDF, DJVU e quadrinhos): deslizar para cima ou para baixo em qualquer lugar da tela move a régua junto com o dedo, de forma contínua. Continuando a deslizar depois do fim da página, a página vira e a régua volta para o topo; subindo além do topo, volta para a página anterior com a régua embaixo. Funciona com e sem o modo foco. Deslizar para os lados e tocar continuam como antes; em PDF ampliado, o dedo arrasta a página.
+
 ## 0.32.0
 - Sincronização de marcadores de página, anotações, tempo de leitura e sequência de dias (🔥) entre o celular e o computador, pela mesma conta do Telegram (como a organização da biblioteca).
   - Marcadores e anotações criados, renomeados, editados ou apagados num aparelho aparecem no outro, nos livros que estão nos dois.

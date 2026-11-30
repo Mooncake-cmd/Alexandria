@@ -332,6 +332,14 @@ class PageViewer(host: ReaderHost, private val openSource: (LibraryItem) -> Page
     override fun position() = pageIndex
     override fun pageCount() = count
     override fun goTo(position: Int) = showPage(position)
+
+    // Com zoom, o dedo arrasta a página ampliada: a régua só pelo gesto dela.
+    override val rulerSwipes get() = count > 0 && pageView.zoom <= 1.01f
+
+    override fun turnForRuler(direction: Int) {
+        val next = pageIndex + direction
+        if (next in 0 until count) showPage(next)
+    }
     override fun atEnd() = count > 0 && pageIndex >= count - 1
     override fun describe(position: Int) = "Pág. ${position + 1}"
     override fun menuActions() = listOf("Ir para a página…" to { askPage(context, count, pageIndex) { goTo(it) } })

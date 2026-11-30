@@ -260,6 +260,62 @@ class ReaderActivity : Activity(), ReaderHost {
     /** Toque que começou sobre a faixa da régua (com alça escondida): se for um toque rápido, mostra a alça. */
     private var bandDown: Triple<Float, Float, Long>? = null
 
+    /**
+     * Modo página por página com a régua à vista: deslizar para cima ou para baixo em qualquer lugar
+     * move a régua junto com o dedo. [swipeStart]: onde o gesto começou (ou recomeçou, depois de
+     * virar a página) e a régua estava; [swiping]: o gesto já é da régua (o livro recebeu um cancelar).
+     */
+    private var swipeStart: Triple<Float, Float, Float>? = null
+    private var swiping = false
+
+    /** true se o gesto ficou com a régua (o livro não recebe mais nada dele). */
+    private fun rulerSwipe(ev: MotionEvent): Boolean {
+        val r = ruler ?: return false
+        when (ev.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                swiping = false
+                swipeStart = if (r.visibility == View.VISIBLE && viewer?.rulerSwipes == true && !selectionActive) Triple(ev.x, ev.y, r.fraction) else null
+                return false
+            }
+            MotionEvent.ACTION_POINTER_DOWN -> if (!swiping) swipeStart = null // pinça: zoom, não régua
+            MotionEvent.ACTION_MOVE -> {
+                val (x, y, from) = swipeStart ?: return false
+                val dx = ev.x - x
+                val dy = ev.y - y
+                if (!swiping) {
+                    val slop = android.view.ViewConfiguration.get(this).scaledTouchSlop
+                    if (kotlin.math.abs(dy) < slop * 1.5f || kotlin.math.abs(dy) < kotlin.math.abs(dx) * 1.3f) return false
+                    swiping = true
+                    tapCanToggle = false
+                    bandDown = null
+                    // O livro (e o toque que mostra os controles) desiste deste gesto.
+                    val cancel = MotionEvent.obtain(ev).apply { action = MotionEvent.ACTION_CANCEL }
+                    viewer?.dispatchTouch(cancel) ?: super.dispatchTouchEvent(cancel)
+                    controlTaps.onTouchEvent(cancel)
+                    cancel.recycle()
+                    swipeStart = Triple(ev.x, ev.y, from)
+                    return true
+                }
+                val height = r.height.coerceAtLeast(1)
+                val step = RulerSwipe.step(from + dy / height, r.minFraction(), r.maxFraction(), dp(56).toFloat() / height)
+                r.moveTo(step.fraction, save = false)
+                if (step.turn != 0) {
+                    viewer?.turnForRuler(step.turn)
+                    swipeStart = Triple(ev.x, ev.y, step.fraction)
+                }
+                return true
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                val was = swiping
+                swiping = false
+                swipeStart = null
+                if (was) r.moveTo(r.fraction, save = true)
+                return was
+            }
+        }
+        return swiping
+    }
+
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         if (ev.actionMasked == MotionEvent.ACTION_DOWN) clock.interaction(System.currentTimeMillis())
         if (current == null) return super.dispatchTouchEvent(ev)
@@ -290,6 +346,7 @@ class ReaderActivity : Activity(), ReaderHost {
         }
         if (ev.actionMasked == MotionEvent.ACTION_CANCEL) bandDown = null
         if (ev.actionMasked == MotionEvent.ACTION_DOWN) tapCanToggle = !rulerGesture && bandDown == null && !selectionActive
+        if (!rulerGesture && rulerSwipe(ev)) return true
         if (tapCanToggle) controlTaps.onTouchEvent(ev)
         if (rulerGesture) return super.dispatchTouchEvent(ev)
         return viewer?.dispatchTouch(ev) ?: super.dispatchTouchEvent(ev)
@@ -1008,8 +1065,13 @@ class ReaderActivity : Activity(), ReaderHost {
     private fun toggleRuler() {
         val on = ruler?.visibility != View.VISIBLE
         setRuler(on)
-        if (on) Toast.makeText(this, "Toque na régua para mostrar a alça e arraste-a para mover. Espessura, cor e modo foco: ⋮ > Conforto visual.", Toast.LENGTH_LONG).show()
+        if (on) Toast.makeText(this, rulerHint() + " Espessura, cor e modo foco: ⋮ > Conforto visual.", Toast.LENGTH_LONG).show()
     }
+
+    /** Como mover a régua neste modo de leitura. */
+    private fun rulerHint(): String =
+        if (viewer?.rulerSwipes == true) "Deslize para cima ou para baixo em qualquer lugar para mover a régua; passando do fim, a página vira e a régua volta ao topo."
+        else "Toque na régua para mostrar a alça e arraste-a para mover."
 
     /** Modo foco: liga a régua e deixa preto tudo fora dela (ou volta a só escurecer). */
     private fun toggleFocus(on: Boolean) {
@@ -1018,7 +1080,7 @@ class ReaderActivity : Activity(), ReaderHost {
         ComfortStore.save(this, updated)
         if (on) setRuler(true)
         applyComfort(updated)
-        if (on) Toast.makeText(this, "Modo foco: só o texto sob a régua fica visível. Toque na régua para mostrar a alça e movê-la.", Toast.LENGTH_LONG).show()
+        if (on) Toast.makeText(this, "Modo foco: só o texto sob a régua fica visível. " + rulerHint(), Toast.LENGTH_LONG).show()
     }
 
     private fun setRuler(on: Boolean) {
