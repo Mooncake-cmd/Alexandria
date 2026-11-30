@@ -311,6 +311,7 @@ export function TextReader({ content, paged, textSize, comfort, start, onPositio
   useEffect(() => {
     const s = el()
     let accumulated = 0
+    let snapTimer = 0
     const onWheel = (e: WheelEvent) => {
       if (e.ctrlKey || e.metaKey) {
         e.preventDefault()
@@ -321,14 +322,27 @@ export function TextReader({ content, paged, textSize, comfort, start, onPositio
         }
         return
       }
-      // No modo páginas, rolar tiraria o texto do encaixe das colunas; com a régua, a roda move a régua.
+      // Modo páginas: com a régua ligada, a roda move a régua; sem ela, rola o texto (sem virar a
+      // página) e, quando para, a linha de cima fica inteira. Virar continua no espaço e nas setas.
       if (paged) {
         e.preventDefault()
-        rulerWheel.current?.(wheelPixels(e, s.clientHeight), (d) => turnRef.current(d))
+        const px = wheelPixels(e, s.clientHeight)
+        if (rulerWheel.current?.(px, (d) => turnRef.current(d))) return
+        readCover.current = null
+        s.scrollTop = Math.max(0, Math.min(s.scrollHeight - s.clientHeight, s.scrollTop + px))
+        clearTimeout(snapTimer)
+        snapTimer = window.setTimeout(() => {
+          const d = Math.round(alignDelta(lines(), WIN_TOP, winBottom()))
+          if (d) s.scrollTop += d
+          updateMask()
+        }, 220)
       }
     }
     s.addEventListener('wheel', onWheel, { passive: false })
-    return () => s.removeEventListener('wheel', onWheel)
+    return () => {
+      clearTimeout(snapTimer)
+      s.removeEventListener('wheel', onWheel)
+    }
   }, [paged, textSize])
 
   blocks.current.length = content.chunks.length

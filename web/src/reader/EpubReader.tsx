@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'preact/hooks'
 import { epubCss, THEMES, hex, type Comfort } from '../core/comfort'
 import { resolutionOf, splitPosition, turnDirection } from '../core/pages'
 import { readerFontFaces } from './fonts'
-import { ensureSpacer, FRAME_TOP, isLastPage, maskTop, nextPage, previousPage, snapToLine } from './framePager'
+import { contentEnd, ensureSpacer, FRAME_TOP, frameWindow, isLastPage, maskTop, nextPage, previousPage, snapToLine } from './framePager'
 import type { LinkTarget, ReflowBook } from './reflowBook'
 import { linkLooksLikeNote, nearestLink, noteContent, type LinkHit, type NoteContent } from './notes'
 import { looksLikeNoteMark, noteTitle } from '../core/links'
@@ -256,6 +256,7 @@ export function EpubReader({ book, paged, textSize, comfort, start, onPosition, 
     }
   }
   const wheel = useRef({ accumulated: 0 })
+  const wheelSnap = useRef(0)
   const onWheel = (e: WheelEvent) => {
     if (e.ctrlKey || e.metaKey) {
       e.preventDefault()
@@ -266,11 +267,27 @@ export function EpubReader({ book, paged, textSize, comfort, start, onPosition, 
       }
       return
     }
-    // Só rola, nunca vira a página sozinha. No modo páginas a página cabe na tela: a roda move a régua
-    // (se estiver ligada) e, sem ela, não faz nada (rolar tiraria o texto do encaixe das colunas).
+    // Nunca vira a página nem o capítulo sozinha. No modo páginas: com a régua ligada, a roda move a
+    // régua; sem ela, rola o texto do capítulo (até o fim dele) e, quando para, a linha de cima fica
+    // inteira. Virar a página continua no espaço, nas setas e nos botões.
     if (paged) {
       e.preventDefault()
-      onRulerWheel?.(wheelPixels(e, win()?.innerHeight ?? 800), turn)
+      const w = win()
+      if (!w) return
+      const px = wheelPixels(e, w.innerHeight)
+      if (onRulerWheel?.(px, turn)) return
+      const room = px > 0 ? Math.max(0, contentEnd(w) - frameWindow(w).b) : -w.scrollY
+      const step = px > 0 ? Math.min(px, room) : Math.max(px, room)
+      if (Math.round(step)) w.scrollBy(0, Math.round(step))
+      // No fim do capítulo fica como está (alinhar a linha de cima cortaria a última de baixo).
+      const atEnd = px > 0 && step < px
+      clearTimeout(wheelSnap.current)
+      wheelSnap.current = window.setTimeout(() => {
+        const now = win()
+        if (!now) return
+        if (!atEnd) snapToLine(now)
+        report()
+      }, 220)
     }
   }
   /** Segue um link do livro: nota em janela, pulo no capítulo ou outro capítulo (com "Voltar"). */

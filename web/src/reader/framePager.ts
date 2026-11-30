@@ -97,10 +97,17 @@ export function ensureSpacer(win: Window): HTMLElement | null {
   return spacer
 }
 
-/** Onde o texto do capítulo acaba (topo da folga), na altura da tela. */
+/**
+ * Onde o texto do capítulo acaba, na altura da tela: o fim do último bloco antes da folga (a margem
+ * de baixo dele não conta, senão a última "página" seria só espaço em branco).
+ */
 export function contentEnd(win: Window): number {
   const spacer = win.document.getElementById('alx-spacer')
-  return spacer ? spacer.getBoundingClientRect().top : win.document.documentElement.scrollHeight - win.scrollY
+  if (!spacer) return win.document.documentElement.scrollHeight - win.scrollY
+  const top = spacer.getBoundingClientRect().top
+  const last = spacer.previousElementSibling
+  const bottom = last ? last.getBoundingClientRect().bottom : top
+  return bottom > 0 && bottom < top ? bottom + 1 : top
 }
 
 export const isLastPage = (win: Window) => contentEnd(win) <= frameWindow(win).b + 1
