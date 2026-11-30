@@ -34,14 +34,40 @@ export interface TelegramCredentials {
   apiHash: string
 }
 
+/** Como este aparelho aparece em Telegram → Configurações → Dispositivos. */
+export interface DeviceInfo {
+  model: string
+  system: string
+  version: string
+}
+
+/** No site: "Alexandria · computador (Chrome no Windows)". No app, o Kotlin manda o do celular. */
+export function siteDevice(ua = navigator.userAgent): DeviceInfo {
+  const browser = /Edg\//.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : 'navegador'
+  const windows = /Windows NT (\d+\.\d+)/.exec(ua)?.[1]
+  const system = windows
+    ? `Windows ${({ '6.1': '7', '6.2': '8', '6.3': '8.1', '10.0': '10/11' } as Record<string, string>)[windows] ?? windows}`
+    : /Android/.test(ua) ? 'Android' : /iPhone|iPad/.test(ua) ? 'iOS' : /Mac OS X/.test(ua) ? 'macOS' : /Linux/.test(ua) ? 'Linux' : 'Web'
+  const kind = /Android|iPhone|iPad|Mobile/.test(ua) ? 'site no celular' : 'computador'
+  return { model: `Alexandria · ${kind} (${browser} no ${system.replace(/\/11$/, '')})`, system, version: typeof __APP_VERSION__ === 'string' ? `site ${__APP_VERSION__}` : 'site' }
+}
+
+let device: DeviceInfo | null = null
+
+/** O motor do app troca a identificação pelo modelo do celular (antes de conectar). */
+export function setDeviceInfo(info: DeviceInfo) {
+  device = info
+}
+
 function makeClient(credentials: TelegramCredentials, session = ''): TelegramClient {
+  const info = device ?? siteDevice()
   const client = new TelegramClient(new StringSession(session), credentials.apiId, credentials.apiHash, {
     connectionRetries: 3,
     // Quando o Telegram pede para esperar (FLOOD_WAIT), espera em vez de insistir.
     floodSleepThreshold: 300,
-    deviceModel: 'Alexandria Leitor',
-    systemVersion: 'Web',
-    appVersion: '1.0',
+    deviceModel: info.model,
+    systemVersion: info.system,
+    appVersion: info.version,
     langCode: 'pt',
     useWSS: true
   })

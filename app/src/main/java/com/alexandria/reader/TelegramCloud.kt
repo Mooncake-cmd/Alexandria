@@ -211,6 +211,10 @@ class WebViewCloudEngine(context: Context) : CloudEngine {
         @JavascriptInterface
         fun write(token: String, base64: String): Boolean = CloudFiles.append(token, Base64.decode(base64, Base64.NO_WRAP))
 
+        /** Como o celular aparece em Telegram → Configurações → Dispositivos. */
+        @JavascriptInterface
+        fun device(): String = TelegramCloud.deviceInfo(app).toString()
+
         @JavascriptInterface
         fun event(name: String) {
             main.post { TelegramCloud.dispatch(name) }
@@ -266,6 +270,20 @@ class WebViewCloudEngine(context: Context) : CloudEngine {
  * thread principal.
  */
 object TelegramCloud {
+    /**
+     * Identificação deste aparelho no Telegram: "Alexandria · celular (Samsung SM-A225M)", Android 13,
+     * versão do app. Assim, em Dispositivos, dá para saber qual login é do celular e qual é do computador.
+     */
+    fun deviceInfo(context: Context): org.json.JSONObject {
+        val maker = android.os.Build.MANUFACTURER.orEmpty().replaceFirstChar { it.uppercase() }
+        val model = android.os.Build.MODEL.orEmpty()
+        val name = if (model.startsWith(maker, ignoreCase = true)) model else "$maker $model".trim()
+        return org.json.JSONObject()
+            .put("model", "Alexandria · celular (${name.ifEmpty { "Android" }})")
+            .put("system", "Android ${android.os.Build.VERSION.RELEASE}")
+            .put("version", AppUpdates.installedVersion(context))
+    }
+
     private const val PREFS = "telegram"
 
     /** Troca do motor nos testes. */

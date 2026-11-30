@@ -22,6 +22,8 @@ interface Bridge {
   ready(): void
   /** Aviso vindo do Telegram (ex.: "config": outro aparelho mudou a organização). */
   event?(name: string): void
+  /** Como o celular aparece em Telegram → Dispositivos (JSON {model, system, version}). */
+  device?(): string
 }
 
 declare global {
@@ -37,6 +39,18 @@ declare global {
 }
 
 const CHUNK = 512 * 1024
+
+/** GramJS com a identificação do celular (como aparece em Telegram → Dispositivos). */
+async function gramModule() {
+  const gram = await import('./gramApi')
+  try {
+    const raw = window.AndroidCloud?.device?.()
+    if (raw) gram.setDeviceInfo(JSON.parse(raw))
+  } catch {
+    // App antigo sem a identificação: fica a padrão.
+  }
+  return gram
+}
 
 function toBase64(bytes: Uint8Array): string {
   let binary = ''
@@ -65,7 +79,7 @@ const target = (): CloudTarget => settings?.chat ?? 'me'
 
 async function client() {
   if (!settings?.session) throw Object.assign(new Error('Sem sessão do Telegram'), { errorMessage: 'NO_SESSION' })
-  const gram = await import('./gramApi')
+  const gram = await gramModule()
   return { gram, client: await gram.connectedClient({ apiId: settings.apiId, apiHash: settings.apiHash }, settings.session) }
 }
 
@@ -90,7 +104,7 @@ const methods: Record<string, (args: Args, id: string, bridge: Bridge) => Promis
     return true
   },
   async sendCode(args) {
-    const { TelegramLogin } = await import('./gramApi')
+    const { TelegramLogin } = await gramModule()
     login = new TelegramLogin({ apiId: Number(args.apiId), apiHash: String(args.apiHash) })
     await login.sendCode(String(args.phone))
     return true
@@ -112,7 +126,7 @@ const methods: Record<string, (args: Args, id: string, bridge: Bridge) => Promis
   },
   async logout() {
     if (!settings?.session) return true
-    const { logOut } = await import('./gramApi')
+    const { logOut } = await gramModule()
     await logOut({ apiId: settings.apiId, apiHash: settings.apiHash }, settings.session)
     settings = null
     return true
@@ -314,7 +328,7 @@ window.alxCloud = {
         let message = e instanceof Error ? e.message : String(e)
         if (code && code !== 'TIMEOUT') {
           try {
-            message = (await import('./gramApi')).telegramError(e)
+            message = (await gramModule()).telegramError(e)
           } catch {
             // mantém a mensagem original
           }

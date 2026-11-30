@@ -536,6 +536,14 @@ class TelegramCloudTest {
     }
 
     @Test
+    fun phoneIsNamedAsSuchInTelegramDevices() {
+        val info = TelegramCloud.deviceInfo(context)
+        assertTrue(info.getString("model"), info.getString("model").startsWith("Alexandria · celular ("))
+        assertTrue(info.getString("system").startsWith("Android"))
+        assertTrue(info.getString("version").isNotEmpty())
+    }
+
+    @Test
     fun videoTitleAndDescriptionComeFromTheEngine() {
         val parsed = CloudVideo.from(JSONObject().put("messageId", 7).put("name", "Tau.2018.mkv").put("keyName", "Tau.2018.mkv").put("title", "🟢 Tau").put("description", "Sinopse"))
         assertEquals("🟢 Tau", parsed.title)

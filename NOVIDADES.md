@@ -3,6 +3,9 @@
 Cada seção vira o texto da Release no GitHub e aparece no aviso de atualização do app.
 A versão mais nova fica em cima.
 
+## 0.33.2
+- Em Telegram → Configurações → Dispositivos, cada login do Alexandria agora diz de onde é: "Alexandria · celular (modelo do aparelho)", com a versão do Android e do app, e "Alexandria · computador (navegador no Windows)" para o site. O nome muda na próxima vez que o app ou o site se conectar; se algum continuar como "Alexandria Leitor", saia e entre de novo no Telegram por ele.
+
 ## 0.33.1
 - Régua também na rolagem contínua: o texto rola como sempre, mas no limite (fim ou começo do capítulo) continuar puxando move a régua no sentido do texto, suave, junto com o dedo. No EPUB e no MOBI, passando do fim do capítulo, abre o próximo com a régua no topo (e, do começo para cima, o anterior). Ao voltar a rolar, a régua primeiro volta para onde estava e só depois o texto rola.
 - Site: no modo páginas, a roda do mouse move a régua (e vira a página no fim, com a régua indo para o topo).
