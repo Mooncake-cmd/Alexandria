@@ -116,7 +116,7 @@ class ComicSource(private val zip: ZipFile) : PageSource {
 
     override fun render(index: Int, width: Int): RenderedPage? {
         val entry = zip.getEntry(pages[index]) ?: return null
-        val bitmap = BookFiles.decodeScaled({ zip.getInputStream(entry) }, width, PageSource.MAX_PIXELS) ?: return null
+        val bitmap = BookFiles.fitWidth(BookFiles.decodeScaled({ zip.getInputStream(entry) }, width, PageSource.MAX_PIXELS) ?: return null, width)
         // A imagem pode ter vindo menor (economia de memória): a tela mostra na largura pedida.
         val height = (bitmap.height.toLong() * width / bitmap.width).toInt().coerceAtLeast(1)
         return RenderedPage(bitmap, width, height)
@@ -163,9 +163,12 @@ class ZoomPageView(context: Context) : android.view.View(context) {
         invalidate()
     }
 
-    /** Filtro de cor do tema (PDF/DJVU/quadrinhos não têm cor de texto para trocar). */
-    fun setTheme(theme: Comfort.Theme) {
-        paint.colorFilter = Comfort.pageMatrix(theme)?.let { android.graphics.ColorMatrixColorFilter(android.graphics.ColorMatrix(it)) }
+    /**
+     * Filtro de cor do tema (PDF/DJVU não têm cor de texto para trocar). [keepColors]: quadrinhos
+     * ficam com as cores originais (num tema escuro, inverter viraria um negativo).
+     */
+    fun setTheme(theme: Comfort.Theme, keepColors: Boolean = false) {
+        paint.colorFilter = (if (keepColors) null else Comfort.pageMatrix(theme))?.let { android.graphics.ColorMatrixColorFilter(android.graphics.ColorMatrix(it)) }
         setBackgroundColor(theme.background)
         invalidate()
     }
@@ -266,7 +269,7 @@ class PageViewer(host: ReaderHost, private val openSource: (LibraryItem) -> Page
     private var touchInPage = false
     private var pinching = false
 
-    private val pageView = ZoomPageView(context).apply { setTheme(ComfortStore.load(context).theme) }
+    private val pageView = ZoomPageView(context).apply { setTheme(ComfortStore.load(context).theme, kind == "cbz") }
     private val prevButton = barButton("‹ Anterior", Palette.ink) { goTo(pageIndex - 1) }
     private val nextButton = barButton("Próxima ›", Palette.ink) { goTo(pageIndex + 1) }
     private val pageLabel = context.label("Abrindo…", 13f, Palette.muted).apply {
@@ -346,7 +349,7 @@ class PageViewer(host: ReaderHost, private val openSource: (LibraryItem) -> Page
     override fun describe(position: Int) = "Pág. ${position + 1}"
     override fun menuActions() = listOf("Ir para a página…" to { askPage(context, count, pageIndex) { goTo(it) } })
 
-    override fun applyComfort(comfort: Comfort) = pageView.setTheme(comfort.theme)
+    override fun applyComfort(comfort: Comfort) = pageView.setTheme(comfort.theme, kind == "cbz")
 
     override fun close() {
         host.worker.execute {
@@ -669,7 +672,7 @@ class PageScrollViewer(host: ReaderHost, private val openSource: (LibraryItem) -
     private var touchInside = false
     private var pageFilter: android.graphics.ColorFilter? = null
     private val bitmaps = object : android.util.LruCache<Int, Bitmap>(
-        (Runtime.getRuntime().maxMemory() / 6).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+        (Runtime.getRuntime().maxMemory() / 4).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
     ) {
         override fun sizeOf(key: Int, value: Bitmap) = value.byteCount
     }
@@ -799,7 +802,8 @@ class PageScrollViewer(host: ReaderHost, private val openSource: (LibraryItem) -
     }
 
     override fun applyComfort(comfort: Comfort) {
-        pageFilter = Comfort.pageMatrix(comfort.theme)?.let { android.graphics.ColorMatrixColorFilter(android.graphics.ColorMatrix(it)) }
+        // Quadrinhos ficam com as cores originais (num tema escuro, inverter viraria um negativo).
+        pageFilter = (if (kind == "cbz") null else Comfort.pageMatrix(comfort.theme))?.let { android.graphics.ColorMatrixColorFilter(android.graphics.ColorMatrix(it)) }
         frame.setBackgroundColor(comfort.theme.background)
         list.setBackgroundColor(comfort.theme.background)
         list.divider = android.graphics.drawable.ColorDrawable(comfort.theme.background)
@@ -856,7 +860,16 @@ class PageScrollViewer(host: ReaderHost, private val openSource: (LibraryItem) -
                     bitmaps.put(index, it.bitmap)
                     drawnAt[index] = width
                 }
-                if (changed || index in list.firstVisiblePosition..list.lastVisiblePosition) adapter.notifyDataSetChanged()
+                if (changed) adapter.notifyDataSetChanged() // a altura da página mudou: refaz a lista
+                else {
+                    // Só a página que ficou pronta troca de imagem (refazer a lista inteira fazia as
+                    // outras páginas à vista serem conferidas e redesenhadas de novo: piscavam).
+                    val bitmap = bitmaps.get(index)
+                    for (i in 0 until list.childCount) {
+                        val child = list.getChildAt(i) as? PageItemView ?: continue
+                        if (child.page == index && bitmap != null) child.setImageBitmap(bitmap)
+                    }
+                }
             }
         }
     }

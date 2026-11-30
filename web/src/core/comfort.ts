@@ -92,7 +92,18 @@ export interface Comfort {
   rulerColor: Tint
   rulerOpacity: number
   rulerOutside: RulerOutside
+  /** Interruptor rápido (canto de cima, à esquerda): o tema que alterna com o atual. */
+  quickTheme: Theme
 }
+
+/** O outro tema do interruptor (se for o mesmo que o atual, Sépia ou Noite), como no app. */
+export function quickOther(c: Comfort): Theme {
+  if (c.quickTheme !== c.theme) return c.quickTheme
+  return c.theme === 'SEPIA_MEDIA' ? 'NOITE' : 'SEPIA_MEDIA'
+}
+
+/** Troca para o outro tema do interruptor; o de agora vira o outro. */
+export const quickSwitched = (c: Comfort): Comfort => ({ ...c, theme: quickOther(c), quickTheme: c.theme })
 
 export const DEFAULT_COMFORT: Comfort = {
   theme: 'CLARO',
@@ -111,7 +122,8 @@ export const DEFAULT_COMFORT: Comfort = {
   rulerHeight: 'MEDIA',
   rulerColor: 'DOURADO',
   rulerOpacity: 25,
-  rulerOutside: 'ESCURECER'
+  rulerOutside: 'ESCURECER',
+  quickTheme: 'SEPIA_MEDIA'
 }
 
 export const AVERAGE_CHAR_EM = 0.5
@@ -240,6 +252,7 @@ export function sanitizeComfort(raw: unknown): Comfort {
     rulerHeight: pick('rulerHeight', inEnum(RULER_HEIGHTS)),
     rulerColor: pick('rulerColor', inEnum(TINTS)),
     rulerOpacity: pick('rulerOpacity', num),
-    rulerOutside: pick('rulerOutside', inEnum(RULER_OUTSIDE))
+    rulerOutside: pick('rulerOutside', inEnum(RULER_OUTSIDE)),
+    quickTheme: pick('quickTheme', inEnum(THEMES))
   }
 }

@@ -17,6 +17,8 @@ export interface PageReaderHandle {
 }
 
 interface Props {
+  /** Quadrinhos: cores originais (num tema escuro, inverter viraria um negativo). */
+  keepColors?: boolean
   /** Modo páginas com a régua ligada: a roda do mouse move a régua (true se ela ficou com a rolagem). */
   onRulerWheel?: (pixels: number, turn: (direction: 1 | -1) => void) => boolean
   source: PageSource
@@ -41,7 +43,7 @@ const PAD = 12
  * ou clique duplo no meio; com zoom, roda e barras de rolagem movem a página. O bloqueio lateral
  * trava o movimento para os lados.
  */
-export function PageReader({ source, paged, sideLock, comfort, start, onPage, handle, terms = [], onTerm, onRulerWheel }: Props) {
+export function PageReader({ source, paged, sideLock, comfort, start, onPage, handle, terms = [], onTerm, onRulerWheel, keepColors = false }: Props) {
   const scroll = useRef<HTMLDivElement>(null)
   const [area, setArea] = useState({ w: 0, h: 0 })
   const [zoom, setZoom] = useState(1)
@@ -272,7 +274,7 @@ export function PageReader({ source, paged, sideLock, comfort, start, onPage, ha
     return () => window.removeEventListener('keydown', onKey)
   })
 
-  const matrix = pageMatrix(comfort.theme)
+  const matrix = keepColors ? null : pageMatrix(comfort.theme)
   const theme = THEMES[comfort.theme]
   const filter = matrix ? 'url(#alx-page-filter)' : undefined
   const renderPage = (index: number, lazy: boolean) => {

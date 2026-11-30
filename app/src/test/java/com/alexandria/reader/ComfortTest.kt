@@ -342,6 +342,61 @@ class ComfortTest {
     }
 
     @Test
+    fun quickThemeSwitchesBackAndForth() {
+        val noite = Comfort(theme = Comfort.Theme.NOITE)
+        assertEquals(Comfort.Theme.SEPIA_MEDIA, noite.quickSwitched().theme)
+        assertEquals(Comfort.Theme.NOITE, noite.quickSwitched().quickSwitched().theme)
+        // Já em Sépia (e o outro também Sépia): vai para Noite.
+        assertEquals(Comfort.Theme.NOITE, Comfort(theme = Comfort.Theme.SEPIA_MEDIA).quickSwitched().theme)
+        val custom = Comfort(theme = Comfort.Theme.DIA, quickTheme = Comfort.Theme.MATRIX)
+        assertEquals(Comfort.Theme.MATRIX, custom.quickSwitched().theme)
+        ComfortStore.save(context, custom)
+        assertEquals(Comfort.Theme.MATRIX, ComfortStore.load(context).quickTheme)
+    }
+
+    @Test
+    fun invisibleCornersToggleThemeRulerAndFocus() {
+        ComfortStore.save(context, Comfort(theme = Comfort.Theme.NOITE))
+        context.getSharedPreferences("reader", Context.MODE_PRIVATE).edit().putBoolean("ruler_on", false).putBoolean("clean_screen", true).commit()
+        val file = File(context.cacheDir, "cantos.txt").apply { writeText((1..50).joinToString("\n\n") { "Parágrafo $it." }) }
+        val controller = launch(add(file, "txt"))
+        val activity = controller.get()
+        val viewerField = ReaderActivity::class.java.getDeclaredField("viewer").apply { isAccessible = true }
+        waitUntil { (viewerField.get(activity) as BookViewer).loaded }
+        // Controles escondidos (tela limpa).
+        val show = ReaderActivity::class.java.getDeclaredMethod("showControls", Boolean::class.java).apply { isAccessible = true }
+        show.invoke(activity, false)
+        val ruler = all(activity.window.decorView).filterIsInstance<ReadingRuler>().single()
+        val body = ReaderActivity::class.java.getDeclaredField("bodyFrame").apply { isAccessible = true }.get(activity) as View
+        val location = IntArray(2)
+        body.getLocationInWindow(location)
+        val tap = { x: Float, y: Float ->
+            val t = SystemClock.uptimeMillis()
+            for ((offset, action) in listOf(0L to MotionEvent.ACTION_DOWN, 50L to MotionEvent.ACTION_UP)) {
+                val e = MotionEvent.obtain(t, t + offset, action, location[0] + x, location[1] + y, 0)
+                activity.dispatchTouchEvent(e)
+                e.recycle()
+            }
+            shadowOf(android.os.Looper.getMainLooper()).idle()
+        }
+        val w = body.width.toFloat()
+        val h = body.height.toFloat()
+        tap(10f, 10f)
+        assertEquals(Comfort.Theme.SEPIA_MEDIA, ComfortStore.load(context).theme)
+        tap(10f, 10f)
+        assertEquals(Comfort.Theme.NOITE, ComfortStore.load(context).theme)
+        tap(10f, h - 10f)
+        assertEquals(View.VISIBLE, ruler.visibility)
+        tap(w - 10f, h - 10f)
+        assertEquals(Comfort.RulerOutside.FOCO, ComfortStore.load(context).rulerOutside)
+        tap(w - 10f, h - 10f)
+        assertEquals(Comfort.RulerOutside.ESCURECER, ComfortStore.load(context).rulerOutside)
+        tap(10f, h - 10f)
+        assertEquals(View.GONE, ruler.visibility)
+        controller.pause().stop().destroy()
+    }
+
+    @Test
     fun continuousModeZoomsWithDoubleTap() {
         val dir = File(System.getProperty("ore.hostEngines") ?: "")
         val present = File(dir, "eracomic").canExecute()

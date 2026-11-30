@@ -35,8 +35,20 @@ data class Comfort(
     /** Opacidade da faixa da régua, em %. */
     val rulerOpacity: Int = 25,
     /** O que acontece fora da faixa: nada, escurecer de leve, ou preto (modo foco). */
-    val rulerOutside: RulerOutside = RulerOutside.ESCURECER
+    val rulerOutside: RulerOutside = RulerOutside.ESCURECER,
+    /** Interruptor rápido (canto de cima, à esquerda): o tema que alterna com o atual. */
+    val quickTheme: Theme = Theme.SEPIA_MEDIA
 ) {
+    /** O outro tema do interruptor (se for o mesmo que o atual, Sépia ou Noite). */
+    fun quickOther(): Theme = when {
+        quickTheme != theme -> quickTheme
+        theme == Theme.SEPIA_MEDIA -> Theme.NOITE
+        else -> Theme.SEPIA_MEDIA
+    }
+
+    /** Troca para o outro tema do interruptor; o de agora vira o outro. */
+    fun quickSwitched(): Comfort = copy(theme = quickOther(), quickTheme = theme)
+
     enum class Theme(val label: String, val background: Int, val text: Int, val link: Int, val dark: Boolean) {
         CLARO("Claro", 0xFFF5F2EB.toInt(), 0xFF162234.toInt(), 0xFFB78942.toInt(), false),
         DIA("Dia", 0xFFFFFFFF.toInt(), 0xFF111111.toInt(), 0xFF8A5A10.toInt(), false),
@@ -244,13 +256,15 @@ object ComfortStore {
             rulerOutside = enumOf(
                 p.getString("ruler_outside", null),
                 if (p.getBoolean("ruler_dim", true)) Comfort.RulerOutside.ESCURECER else Comfort.RulerOutside.NORMAL
-            )
+            ),
+            quickTheme = enumOf(p.getString("quick_theme", null), d.quickTheme)
         )
     }
 
     fun save(context: android.content.Context, c: Comfort) {
         context.getSharedPreferences(PREFS, Activity.MODE_PRIVATE).edit()
             .putString("comfort_theme", c.theme.name)
+            .putString("quick_theme", c.quickTheme.name)
             .putBoolean("comfort_system_brightness", c.systemBrightness)
             .putInt("comfort_brightness", c.brightness)
             .putInt("comfort_warmth", c.warmth)

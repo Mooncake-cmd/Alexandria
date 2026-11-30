@@ -92,7 +92,7 @@ class RarComicSource(
 
     override fun render(index: Int, width: Int): RenderedPage? {
         val file = extract(index)
-        val bitmap = BookFiles.decodeScaled({ file.inputStream() }, width, PageSource.MAX_PIXELS) ?: return null
+        val bitmap = BookFiles.fitWidth(BookFiles.decodeScaled({ file.inputStream() }, width, PageSource.MAX_PIXELS) ?: return null, width)
         val height = (bitmap.height.toLong() * width / bitmap.width).toInt().coerceAtLeast(1)
         return RenderedPage(bitmap, width, height)
     }

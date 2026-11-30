@@ -321,6 +321,19 @@ object BookFiles {
     }
 
     /**
+     * Reduz para a largura [width] uma imagem que veio bem mais larga (a decodificação reduzida só
+     * divide por 2, 4, 8…): uma página de quadrinho na largura da tela ocupa até 4 vezes menos
+     * memória, e as páginas à vista cabem juntas no cache (senão uma expulsava a outra e piscavam).
+     */
+    fun fitWidth(bitmap: Bitmap, width: Int): Bitmap {
+        if (width <= 0 || bitmap.width <= width * 1.15f) return bitmap
+        val height = (bitmap.height.toLong() * width / bitmap.width).toInt().coerceAtLeast(1)
+        val scaled = Bitmap.createScaledBitmap(bitmap, width, height, true)
+        if (scaled !== bitmap) bitmap.recycle()
+        return scaled
+    }
+
+    /**
      * Decodifica uma imagem já reduzida para perto de [targetWidth] (nunca menor), economizando
      * memória em páginas de quadrinho enormes. [open] é chamado duas vezes: medir e decodificar.
      */

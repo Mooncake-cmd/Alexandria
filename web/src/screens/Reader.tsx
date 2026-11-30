@@ -426,6 +426,7 @@ function PageBookView({ item: initial, source, initialPrefs }: { item: LibraryIt
       {(api) => (
         <PageReader
           onRulerWheel={api.rulerWheel}
+          keepColors={item.format === 'cbz' || item.format === 'cbr'}
           terms={api.terms}
           onTerm={api.onTerm}
           source={source}

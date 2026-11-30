@@ -1,6 +1,6 @@
 import type { ComponentChildren } from 'preact'
 import {
-  DEFAULT_COMFORT, FONTS, LINE_WIDTHS, MARGINS, RULER_HEIGHTS, RULER_OUTSIDE, THEMES, TINTS, hex, type Comfort
+  DEFAULT_COMFORT, FONTS, quickOther, LINE_WIDTHS, MARGINS, RULER_HEIGHTS, RULER_OUTSIDE, THEMES, TINTS, hex, type Comfort
 } from '../core/comfort'
 
 /**
@@ -39,6 +39,13 @@ export function ComfortPanel({ comfort, ruler, typography, onChange, onRuler, on
             </button>
           ))}
         </div>
+        <label class="quick-theme">
+          Interruptor rápido: alterna com{' '}
+          <select value={quickOther(comfort)} onChange={(e) => set('quickTheme', (e.target as HTMLSelectElement).value as Comfort['theme'])}>
+            {Object.entries(THEMES).filter(([key]) => key !== comfort.theme).map(([key, t]) => <option key={key} value={key}>{t.label}</option>)}
+          </select>
+          <small class="muted"> Canto de cima, à esquerda (com os controles escondidos), ou a tecla T.</small>
+        </label>
       </Section>
 
       <Section title="Luz e filtro">

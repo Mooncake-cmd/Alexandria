@@ -48,6 +48,10 @@ object ComfortPanel {
             chips(activity, content, Comfort.Theme.entries, c.theme, { it.label }, swatch = { it.background to it.text }) {
                 update(c.copy(theme = it), redraw = true)
             }
+            label(activity, content, "Interruptor rápido: alterna com (toque no canto de cima, à esquerda, com os controles escondidos)")
+            chips(activity, content, Comfort.Theme.entries.filter { it != c.theme }, c.quickOther(), { it.label }, swatch = { it.background to it.text }) {
+                update(c.copy(quickTheme = it), redraw = true)
+            }
 
             section(activity, content, "Luz e filtro", null)
             switch(activity, content, "Usar o brilho do sistema", c.systemBrightness) { update(comfort.copy(systemBrightness = it), redraw = true) }

@@ -20,6 +20,7 @@ import { useReadingClock } from './useReadingClock'
 import type { ReadingPrefs } from './prefs'
 import { RULER_HEIGHTS } from '../core/comfort'
 import { wheelStep } from '../core/rulerWheel'
+import { quickOther, quickSwitched, THEMES } from '../core/comfort'
 
 export interface ChromeApi {
   /** Um clique simples no livro (fora de links e seleções): mostra/esconde os controles. */
@@ -265,6 +266,7 @@ export function ReaderChrome({ title, prefs, onPrefs, typography, menu, headerEx
       m: tools ? () => setListOpen(true) : undefined,
       n: tools ? () => setPanelState((p) => (p === 'notes' ? null : 'notes')) : undefined,
       f: toggleFullscreen,
+      t: quickTheme,
       ...keys
     }
     const run = action[e.key.toLowerCase()]
@@ -311,6 +313,8 @@ export function ReaderChrome({ title, prefs, onPrefs, typography, menu, headerEx
     timers.save = window.setTimeout(() => onPrefs({ rulerY: rulerNow.current }), 400)
     return true
   }
+
+  const focusOn = prefs.comfort.rulerOutside === 'FOCO' && prefs.ruler
 
   const api: ChromeApi = {
     rulerWheel,
@@ -381,10 +385,22 @@ export function ReaderChrome({ title, prefs, onPrefs, typography, menu, headerEx
     onPrefs({ ruler: on })
     if (on) toast('No modo páginas, a roda do mouse move a régua (e vira a página no fim). Também dá para arrastar a alça à direita ou usar Alt + setas. Espessura, cor e modo foco: Conforto visual.')
   }
-  const toggleFocus = () => {
+  const toggleFocus = (quiet = false) => {
     const focus = prefs.comfort.rulerOutside === 'FOCO' && prefs.ruler
     onPrefs({ ruler: true, comfort: { ...prefs.comfort, rulerOutside: focus ? 'ESCURECER' : 'FOCO' } })
-    if (!focus) toast('Modo foco: só o texto sob a régua fica visível.')
+    if (quiet) toast(focus ? 'Modo foco desligado' : 'Modo foco ligado')
+    else if (!focus) toast('Modo foco: só o texto sob a régua fica visível.')
+  }
+  /** Interruptor rápido: troca para o outro tema escolhido (o de agora vira o outro). */
+  const quickTheme = () => {
+    const next = quickSwitched(prefs.comfort)
+    onPrefs({ comfort: next })
+    toast(`Tema: ${THEMES[next.theme].label}`)
+  }
+  /** Cantos invisíveis (com os controles escondidos): tema, régua e modo foco, como no app. */
+  const corner = (run: () => void) => (e: MouseEvent) => {
+    e.stopPropagation()
+    run()
   }
   const openMenu = async () => {
     const focus = prefs.comfort.rulerOutside === 'FOCO' && prefs.ruler
@@ -394,7 +410,8 @@ export function ReaderChrome({ title, prefs, onPrefs, typography, menu, headerEx
       ...(tools?.search ? ([['Buscar no livro…', () => setPanelState('search')]] as [string, () => void][]) : []),
       ...(tools ? ([['Anotações e glossário…', () => setPanelState('notes')]] as [string, () => void][]) : []),
       [prefs.ruler ? 'Esconder régua de leitura' : 'Mostrar régua de leitura', () => toggleRuler(!prefs.ruler)],
-      [focus ? 'Desligar modo foco' : 'Modo foco (só o texto da régua)', toggleFocus],
+      [focus ? 'Desligar modo foco' : 'Modo foco (só o texto da régua)', () => toggleFocus()],
+      [`Alternar tema (${THEMES[prefs.comfort.theme].label} ↔ ${THEMES[quickOther(prefs.comfort)].label}) · T`, quickTheme],
       [clean ? 'Controles sempre visíveis' : 'Tela limpa (clique para mostrar os controles)', () => {
         onPrefs({ cleanScreen: !clean })
         setShown(true)
@@ -454,6 +471,9 @@ export function ReaderChrome({ title, prefs, onPrefs, typography, menu, headerEx
             </div>
           )}
           {tools && <BookmarkCorner marked={here >= 0} onToggle={toggleBookmark} />}
+          <button type="button" class="corner-hit top-left" title="Alternar tema (T)" aria-label={`Alternar tema: ${THEMES[prefs.comfort.theme].label} ↔ ${THEMES[quickOther(prefs.comfort)].label}`} onClick={corner(quickTheme)} onDblClick={(e) => e.stopPropagation()} />
+          <button type="button" class="corner-hit bottom-left" title="Régua de leitura" aria-label={prefs.ruler ? 'Desligar a régua de leitura' : 'Ligar a régua de leitura'} onClick={corner(() => { onPrefs({ ruler: !prefs.ruler }); toast(prefs.ruler ? 'Régua desligada' : 'Régua ligada') })} onDblClick={(e) => e.stopPropagation()} />
+          <button type="button" class="corner-hit bottom-right" title="Modo foco" aria-label={focusOn ? 'Desligar o modo foco' : 'Ligar o modo foco'} onClick={corner(() => toggleFocus(true))} onDblClick={(e) => e.stopPropagation()} />
           {prefs.ruler && <Ruler comfort={prefs.comfort} fraction={rulerLive} gliding={gliding} alwaysShowHandle={false} onMove={(y) => onPrefs({ rulerY: y })} />}
           {overlay}
         </main>

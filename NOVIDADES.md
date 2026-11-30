@@ -3,6 +3,14 @@
 Cada seção vira o texto da Release no GitHub e aparece no aviso de atualização do app.
 A versão mais nova fica em cima.
 
+## 0.34.0
+- Interruptor rápido de tema: com os controles escondidos, um toque no canto de cima, à esquerda, alterna entre o tema atual e a Sépia (o outro tema pode ser trocado em Conforto visual → Cor da página → "Interruptor rápido"). No site, também com a tecla T. Também está no menu ⋮ ("Alternar tema").
+- Cantos de baixo (invisíveis, com os controles escondidos): à esquerda liga e desliga a régua; à direita, o modo foco.
+- Quadrinhos (CBZ/CBR) ficam com as cores originais nos temas escuros (antes as cores eram invertidas, como um negativo). PDF e DJVU continuam acompanhando o tema.
+- Quadrinhos no modo rolagem: as páginas são desenhadas na largura da tela (antes podiam vir até o dobro, e as páginas à vista não cabiam juntas na memória e piscavam) e só a página que fica pronta é trocada na tela.
+- Site: player de vídeo com os gestos do app: clique pausa, clique duplo à esquerda volta 10 s e à direita avança 10 s, arrastar para os lados avança ou volta (a largura vale 2 minutos).
+- Site: no modo páginas, a roda do mouse rola o texto (sem virar a página); o espaço e as setas viram a página.
+
 ## 0.33.2
 - Em Telegram → Configurações → Dispositivos, cada login do Alexandria agora diz de onde é: "Alexandria · celular (modelo do aparelho)", com a versão do Android e do app, e "Alexandria · computador (navegador no Windows)" para o site. O nome muda na próxima vez que o app ou o site se conectar; se algum continuar como "Alexandria Leitor", saia e entre de novo no Telegram por ele.
 

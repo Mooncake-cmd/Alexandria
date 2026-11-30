@@ -9,6 +9,7 @@ import { bookKey } from '../storage/sync'
 import { clock, resumeAt, watched } from '../core/videoProgress'
 import { DEVICE } from '../storage/sync'
 import type { VideoSource } from '../cloud/gramApi'
+import { scrubTarget, signedClock, skipTarget, zone } from '../core/videoGestures'
 
 /**
  * Player das abas de filmes e cursos: o vídeo toca enquanto é baixado do grupo (streaming), e o
@@ -25,6 +26,77 @@ export function VideoPlayer({ tabId, messageId }: { tabId: string; messageId: nu
   /** Este vídeo na lista da aba (título e descrição pela legenda do Telegram). */
   const info = cachedVideos(tabId)?.find((v) => v.messageId === messageId) ?? null
   const video = useRef<HTMLVideoElement>(null)
+  // Gestos (como no app): toque duplo nas laterais ±10 s, no meio pausa; arrastar para os lados anda.
+  const [hint, setHint] = useState<string | null>(null)
+  const hintTimer = useRef(0)
+  const tapTimer = useRef(0)
+  const lastTap = useRef(0)
+  const drag = useRef<{ x: number; y: number; start: number; moving: boolean } | null>(null)
+  const flash = (text: string, ms = 700) => {
+    setHint(text)
+    clearTimeout(hintTimer.current)
+    hintTimer.current = window.setTimeout(() => setHint(null), ms)
+  }
+  const togglePlay = () => {
+    const v = video.current
+    if (!v) return
+    if (v.paused) {
+      v.play().catch(() => {})
+      flash('▶')
+    } else {
+      v.pause()
+      flash('❚❚')
+    }
+  }
+  const onGestureDown = (e: PointerEvent) => {
+    const v = video.current
+    if (!v) return
+    drag.current = { x: e.clientX, y: e.clientY, start: v.currentTime, moving: false }
+    ;(e.currentTarget as Element).setPointerCapture?.(e.pointerId)
+  }
+  const onGestureMove = (e: PointerEvent) => {
+    const d = drag.current
+    const v = video.current
+    if (!d || !v) return
+    const dx = e.clientX - d.x
+    if (!d.moving && Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(e.clientY - d.y) * 1.3) d.moving = true
+    if (!d.moving) return
+    const width = (e.currentTarget as Element).getBoundingClientRect().width
+    const target = scrubTarget(d.start, dx, width, v.duration)
+    setHint(`${signedClock(target - d.start)} → ${clock(target)}`)
+    clearTimeout(hintTimer.current)
+  }
+  const onGestureUp = (e: PointerEvent) => {
+    const d = drag.current
+    const v = video.current
+    drag.current = null
+    if (!d || !v) return
+    const box = (e.currentTarget as Element).getBoundingClientRect()
+    if (d.moving) {
+      v.currentTime = scrubTarget(d.start, e.clientX - d.x, box.width, v.duration)
+      flash(clock(v.currentTime), 500)
+      save(true)
+      return
+    }
+    const now = Date.now()
+    const where = zone(e.clientX - box.left, box.width)
+    if (now - lastTap.current < 300) {
+      // Toque duplo: cancela o simples que estava esperando.
+      clearTimeout(tapTimer.current)
+      lastTap.current = 0
+      if (where === 0) togglePlay()
+      else {
+        v.currentTime = skipTarget(v.currentTime, where, v.duration)
+        flash(where < 0 ? '« 10 s' : '10 s »')
+        save(true)
+      }
+      return
+    }
+    lastTap.current = now
+    // Toque simples (mouse ou dedo): pausa ou continua, depois de ver que não é duplo.
+    clearTimeout(tapTimer.current)
+    tapTimer.current = window.setTimeout(togglePlay, 300)
+  }
   const saved = useRef({ last: -1, resumed: false })
 
   useEffect(() => {
@@ -151,6 +223,18 @@ export function VideoPlayer({ tabId, messageId }: { tabId: string; messageId: nu
           ) : (
             <p class="muted">Abrindo o vídeo…</p>
           )}
+          {src && (
+            <div
+              class="video-gestures"
+              role="presentation"
+              title="Clique: pausa · Clique duplo nas laterais: ±10 s · Arraste para os lados: avança ou volta"
+              onPointerDown={onGestureDown}
+              onPointerMove={onGestureMove}
+              onPointerUp={onGestureUp}
+              onPointerCancel={() => (drag.current = null)}
+            />
+          )}
+          {hint && <div class="video-hint" aria-live="polite">{hint}</div>}
           {countdown && (
             <div class="next-overlay" role="status">
               <p>Próxima aula em {countdown.seconds} s</p>

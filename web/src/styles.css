@@ -512,3 +512,17 @@ a.primary { background: var(--ink); color: #fff; font-size: 14px; font-weight: 6
 /* Régua movida pela roda do mouse (modo páginas): desliza até a nova posição. */
 .ruler.gliding .ruler-band, .ruler.gliding .ruler-outside, .ruler.gliding .ruler-handle { transition: top 140ms ease-out, height 140ms ease-out; }
 @media (prefers-reduced-motion: reduce) { .ruler.gliding .ruler-band, .ruler.gliding .ruler-outside, .ruler.gliding .ruler-handle { transition: none; } }
+
+/* Cantos invisíveis do leitor (tema, régua e modo foco), como no app. */
+.corner-hit { position: absolute; width: 48px; height: 48px; padding: 0; border: 0; background: transparent; z-index: 12; cursor: pointer; }
+.corner-hit.top-left { top: 0; left: 0; }
+.corner-hit.bottom-left { bottom: 0; left: 0; }
+.corner-hit.bottom-right { bottom: 0; right: 0; }
+.corner-hit:focus-visible { outline: 3px solid var(--gold, #b78942); outline-offset: -3px; }
+.quick-theme { display: block; margin-top: 10px; font-size: 14px; }
+.quick-theme select { margin-left: 4px; }
+.quick-theme small { display: block; margin-top: 4px; }
+
+/* Gestos do player (a barra nativa de controles, embaixo, fica livre). */
+.video-gestures { position: absolute; left: 0; right: 0; top: 0; bottom: 64px; touch-action: pan-y; cursor: pointer; }
+.video-hint { position: absolute; top: 40%; left: 50%; transform: translate(-50%, -50%); background: rgba(0, 0, 0, 0.6); color: #fff; padding: 10px 18px; border-radius: 14px; font-size: 20px; font-weight: 600; pointer-events: none; }

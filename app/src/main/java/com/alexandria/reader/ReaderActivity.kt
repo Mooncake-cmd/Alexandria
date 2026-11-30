@@ -356,6 +356,56 @@ class ReaderActivity : Activity(), ReaderHost {
         return swiping
     }
 
+    /**
+     * Cantos invisíveis do livro (com os controles escondidos): em cima à esquerda alterna o tema
+     * (interruptor rápido); embaixo à esquerda liga e desliga a régua; embaixo à direita, o modo foco.
+     */
+    private var cornerTap: Triple<Int, Float, Float>? = null
+
+    private fun cornerAt(ev: MotionEvent): Int {
+        if (viewer?.loaded != true || !::bodyFrame.isInitialized) return 0
+        val location = IntArray(2)
+        bodyFrame.getLocationInWindow(location)
+        val x = ev.x - location[0]
+        val y = ev.y - location[1]
+        val size = dp(48)
+        if (x < 0 || y < 0 || x > bodyFrame.width || y > bodyFrame.height) return 0
+        val left = x < size
+        val right = x > bodyFrame.width - size
+        val top = y < size
+        val bottom = y > bodyFrame.height - size
+        return when {
+            top && left -> CORNER_THEME
+            bottom && left -> CORNER_RULER
+            bottom && right -> CORNER_FOCUS
+            else -> 0
+        }
+    }
+
+    private fun cornerAction(corner: Int) {
+        when (corner) {
+            CORNER_THEME -> quickTheme()
+            CORNER_RULER -> {
+                val on = ruler?.visibility != View.VISIBLE
+                setRuler(on)
+                Toast.makeText(this, if (on) "Régua ligada" else "Régua desligada", Toast.LENGTH_SHORT).show()
+            }
+            CORNER_FOCUS -> {
+                val focus = ComfortStore.load(this).rulerOutside == Comfort.RulerOutside.FOCO && ruler?.visibility == View.VISIBLE
+                toggleFocus(!focus, quiet = true)
+                Toast.makeText(this, if (focus) "Modo foco desligado" else "Modo foco ligado", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    /** Interruptor rápido: troca para o outro tema escolhido (o de agora vira o outro). */
+    private fun quickTheme() {
+        val updated = ComfortStore.load(this).quickSwitched()
+        ComfortStore.save(this, updated)
+        applyComfort(updated)
+        Toast.makeText(this, "Tema: ${updated.theme.label}", Toast.LENGTH_SHORT).show()
+    }
+
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         if (ev.actionMasked == MotionEvent.ACTION_DOWN) clock.interaction(System.currentTimeMillis())
         if (current == null) return super.dispatchTouchEvent(ev)
@@ -364,6 +414,22 @@ class ReaderActivity : Activity(), ReaderHost {
                 hits(markBar, ev) || hits(snack, ev) || hits(returnRow, ev) || (viewer?.loaded == true && hits(corner, ev))
         }
         if (controlGesture) return super.dispatchTouchEvent(ev)
+        // Toque num canto invisível: o gesto é do canto (só vale se o dedo não andar).
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN) cornerTap = cornerAt(ev).takeIf { it != 0 }?.let { Triple(it, ev.x, ev.y) }
+        cornerTap?.let { (corner, x, y) ->
+            when (ev.actionMasked) {
+                MotionEvent.ACTION_MOVE -> {
+                    val slop = android.view.ViewConfiguration.get(this).scaledTouchSlop
+                    if (kotlin.math.abs(ev.x - x) > slop * 2 || kotlin.math.abs(ev.y - y) > slop * 2) cornerTap = null
+                }
+                MotionEvent.ACTION_UP -> {
+                    cornerTap = null
+                    cornerAction(corner)
+                }
+                MotionEvent.ACTION_CANCEL -> cornerTap = null
+            }
+            return true
+        }
         if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
             rulerGesture = ruler?.let { r ->
                 val location = IntArray(2)
@@ -1076,6 +1142,8 @@ class ReaderActivity : Activity(), ReaderHost {
         }
         val focus = ComfortStore.load(this).rulerOutside == Comfort.RulerOutside.FOCO
         actions += (if (focus && rulerOn) "Desligar modo foco" else "Modo foco (só o texto da régua)") to { toggleFocus(!(focus && rulerOn)) }
+        val comfortNow = ComfortStore.load(this)
+        actions += "Alternar tema (${comfortNow.theme.label} ↔ ${comfortNow.quickOther().label})" to { quickTheme() }
         actions.add(0, "Conforto visual…" to { showComfort() })
         actions.add(1, "Glossário do livro" to { showGlossary() })
         actions += if (item.finished) {
@@ -1116,13 +1184,13 @@ class ReaderActivity : Activity(), ReaderHost {
         else "Toque na régua para mostrar a alça e arraste-a para mover."
 
     /** Modo foco: liga a régua e deixa preto tudo fora dela (ou volta a só escurecer). */
-    private fun toggleFocus(on: Boolean) {
+    private fun toggleFocus(on: Boolean, quiet: Boolean = false) {
         val comfort = ComfortStore.load(this)
         val updated = comfort.copy(rulerOutside = if (on) Comfort.RulerOutside.FOCO else Comfort.RulerOutside.ESCURECER)
         ComfortStore.save(this, updated)
         if (on) setRuler(true)
         applyComfort(updated)
-        if (on) Toast.makeText(this, "Modo foco: só o texto sob a régua fica visível. " + rulerHint(), Toast.LENGTH_LONG).show()
+        if (on && !quiet) Toast.makeText(this, "Modo foco: só o texto sob a régua fica visível. " + rulerHint(), Toast.LENGTH_LONG).show()
     }
 
     private fun setRuler(on: Boolean) {
@@ -1472,6 +1540,9 @@ class ReaderActivity : Activity(), ReaderHost {
     }
 
     companion object {
+        private const val CORNER_THEME = 1
+        private const val CORNER_RULER = 2
+        private const val CORNER_FOCUS = 3
         const val EXTRA_ITEM_ID = "item_id"
         const val EXTRA_POSITION = "position"
         private const val MENU_ANNOTATE = 0x414e
