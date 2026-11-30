@@ -336,9 +336,11 @@ class PageViewer(host: ReaderHost, private val openSource: (LibraryItem) -> Page
     // Com zoom, o dedo arrasta a página ampliada: a régua só pelo gesto dela.
     override val rulerSwipes get() = count > 0 && pageView.zoom <= 1.01f
 
-    override fun turnForRuler(direction: Int) {
+    override fun turnForRuler(direction: Int): Boolean {
         val next = pageIndex + direction
-        if (next in 0 until count) showPage(next)
+        if (next !in 0 until count) return false
+        showPage(next)
+        return true
     }
     override fun atEnd() = count > 0 && pageIndex >= count - 1
     override fun describe(position: Int) = "Pág. ${position + 1}"
@@ -767,6 +769,8 @@ class PageScrollViewer(host: ReaderHost, private val openSource: (LibraryItem) -
 
     override val selectsText get() = kind == "pdf"
     override val searchable get() = kind == "pdf"
+
+    override fun canScroll(direction: Int): Boolean? = if (count == 0) null else list.canScrollVertically(direction)
 
     override fun setGlossary(terms: List<GlossaryTerm>, onTap: (GlossaryTerm) -> Unit) = textLayer.setGlossary(terms, onTap)
 

@@ -115,8 +115,17 @@ abstract class BookViewer(protected val host: ReaderHost) {
      */
     open val rulerSwipes: Boolean get() = false
 
-    /** Vira a página (régua no fim ou no começo dela). Só é chamada quando [rulerSwipes]. */
-    open fun turnForRuler(direction: Int) = Unit
+    /**
+     * Vira a página (régua no fim ou no começo dela). No modo contínuo, passa para o capítulo
+     * seguinte ou anterior, nos formatos que têm capítulos. False se não há para onde ir.
+     */
+    open fun turnForRuler(direction: Int): Boolean = false
+
+    /**
+     * Modo contínuo: o livro ainda rola neste sentido (+1 para a frente, −1 para trás)? No limite,
+     * puxar mais move a régua. Null: não se aplica (modo página por página ou sem rolagem).
+     */
+    open fun canScroll(direction: Int): Boolean? = null
 
     open fun close() = Unit
 

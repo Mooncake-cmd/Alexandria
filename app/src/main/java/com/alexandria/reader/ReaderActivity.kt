@@ -261,20 +261,31 @@ class ReaderActivity : Activity(), ReaderHost {
     private var bandDown: Triple<Float, Float, Long>? = null
 
     /**
-     * Modo página por página com a régua à vista: deslizar para cima ou para baixo em qualquer lugar
-     * move a régua junto com o dedo. [swipeStart]: onde o gesto começou (ou recomeçou, depois de
-     * virar a página) e a régua estava; [swiping]: o gesto já é da régua (o livro recebeu um cancelar).
+     * Régua movida pelo dedo em qualquer lugar da tela (com a régua à vista):
+     * - modo página por página: deslizar move a régua junto com o dedo; passando do fim, a página
+     *   vira e a régua vai para o topo (e do topo para cima, volta uma página);
+     * - rolagem contínua: o texto rola como sempre; no limite (fim ou começo do capítulo), puxar
+     *   mais move a régua no sentido em que o texto iria (dedo para cima, régua para baixo), e
+     *   passando do fim vai para o capítulo seguinte com a régua no topo. Ao voltar a rolar, a régua
+     *   primeiro volta para onde estava ([rulerHome]) e depois o texto rola.
+     * [swipeStart]: onde o gesto começou (ou recomeçou, depois de virar) e a régua estava.
      */
     private var swipeStart: Triple<Float, Float, Float>? = null
     private var swiping = false
+    private var swipeContinuous = false
+    /** Continuo voltando a régua para o lugar dela: não passa dele e não vira capítulo. */
+    private var swipeReturning = false
+    private var rulerHome: Float? = null
 
     /** true se o gesto ficou com a régua (o livro não recebe mais nada dele). */
     private fun rulerSwipe(ev: MotionEvent): Boolean {
         val r = ruler ?: return false
+        val v = viewer
         when (ev.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 swiping = false
-                swipeStart = if (r.visibility == View.VISIBLE && viewer?.rulerSwipes == true && !selectionActive) Triple(ev.x, ev.y, r.fraction) else null
+                val usable = r.visibility == View.VISIBLE && !selectionActive && v != null && (v.rulerSwipes || v.canScroll(1) != null)
+                swipeStart = if (usable) Triple(ev.x, ev.y, r.fraction) else null
                 return false
             }
             MotionEvent.ACTION_POINTER_DOWN -> if (!swiping) swipeStart = null // pinça: zoom, não régua
@@ -285,31 +296,60 @@ class ReaderActivity : Activity(), ReaderHost {
                 if (!swiping) {
                     val slop = android.view.ViewConfiguration.get(this).scaledTouchSlop
                     if (kotlin.math.abs(dy) < slop * 1.5f || kotlin.math.abs(dy) < kotlin.math.abs(dx) * 1.3f) return false
+                    if (v?.rulerSwipes == true) {
+                        swipeContinuous = false
+                        swipeReturning = false
+                    } else {
+                        // Rolagem contínua: só no limite do texto, ou com a régua fora do lugar dela.
+                        val forward = if (dy < 0) 1 else -1
+                        val home = rulerHome ?: r.fraction
+                        val away = if (forward < 0) r.fraction > home + 0.002f else r.fraction < home - 0.002f
+                        val edge = v?.canScroll(forward) == false
+                        if (!edge && !away) {
+                            swipeStart = null
+                            return false
+                        }
+                        rulerHome = home
+                        swipeContinuous = true
+                        swipeReturning = !edge
+                    }
                     swiping = true
                     tapCanToggle = false
                     bandDown = null
                     // O livro (e o toque que mostra os controles) desiste deste gesto.
                     val cancel = MotionEvent.obtain(ev).apply { action = MotionEvent.ACTION_CANCEL }
-                    viewer?.dispatchTouch(cancel) ?: super.dispatchTouchEvent(cancel)
+                    v?.dispatchTouch(cancel) ?: super.dispatchTouchEvent(cancel)
                     controlTaps.onTouchEvent(cancel)
                     cancel.recycle()
                     swipeStart = Triple(ev.x, ev.y, from)
                     return true
                 }
                 val height = r.height.coerceAtLeast(1)
-                val step = RulerSwipe.step(from + dy / height, r.minFraction(), r.maxFraction(), dp(56).toFloat() / height)
-                r.moveTo(step.fraction, save = false)
-                if (step.turn != 0) {
-                    viewer?.turnForRuler(step.turn)
-                    swipeStart = Triple(ev.x, ev.y, step.fraction)
+                val min = r.minFraction()
+                val max = r.maxFraction()
+                // Página por página: a régua segue o dedo. Contínua: vai no sentido do texto.
+                val wanted = if (swipeContinuous) from - dy / height else from + dy / height
+                if (swipeContinuous && swipeReturning) {
+                    val home = rulerHome ?: from
+                    val limited = if (from > home) wanted.coerceAtLeast(home) else wanted.coerceAtMost(home)
+                    r.moveTo(limited.coerceIn(min, max), save = false)
+                    return true
                 }
+                val step = RulerSwipe.step(wanted, min, max, dp(56).toFloat() / height)
+                if (step.turn != 0 && v?.turnForRuler(step.turn) == true) {
+                    r.moveTo(step.fraction, save = false)
+                    swipeStart = Triple(ev.x, ev.y, step.fraction)
+                } else r.moveTo(wanted.coerceIn(min, max), save = false)
                 return true
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 val was = swiping
                 swiping = false
                 swipeStart = null
-                if (was) r.moveTo(r.fraction, save = true)
+                if (was) {
+                    r.moveTo(r.fraction, save = true)
+                    rulerHome?.let { if (kotlin.math.abs(r.fraction - it) < 0.002f) rulerHome = null }
+                }
                 return was
             }
         }
@@ -330,6 +370,8 @@ class ReaderActivity : Activity(), ReaderHost {
                 r.getLocationInWindow(location)
                 r.visibility == View.VISIBLE && r.hitsHandle(ev.x - location[0], ev.y - location[1])
             } ?: false
+            // Régua arrastada pela alça: o lugar novo passa a ser o dela.
+            if (rulerGesture) rulerHome = null
             bandDown = ruler?.takeIf { !rulerGesture && it.visibility == View.VISIBLE }?.let { r ->
                 val location = IntArray(2)
                 r.getLocationInWindow(location)

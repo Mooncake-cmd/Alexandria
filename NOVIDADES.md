@@ -3,6 +3,10 @@
 Cada seção vira o texto da Release no GitHub e aparece no aviso de atualização do app.
 A versão mais nova fica em cima.
 
+## 0.33.1
+- Régua também na rolagem contínua: o texto rola como sempre, mas no limite (fim ou começo do capítulo) continuar puxando move a régua no sentido do texto, suave, junto com o dedo. No EPUB e no MOBI, passando do fim do capítulo, abre o próximo com a régua no topo (e, do começo para cima, o anterior). Ao voltar a rolar, a régua primeiro volta para onde estava e só depois o texto rola.
+- Site: no modo páginas, a roda do mouse move a régua (e vira a página no fim, com a régua indo para o topo).
+
 ## 0.33.0
 - Régua de leitura no modo página por página (EPUB, MOBI, TXT, DOCX, PDF, DJVU e quadrinhos): deslizar para cima ou para baixo em qualquer lugar da tela move a régua junto com o dedo, de forma contínua. Continuando a deslizar depois do fim da página, a página vira e a régua volta para o topo; subindo além do topo, volta para a página anterior com a régua embaixo. Funciona com e sem o modo foco. Deslizar para os lados e tocar continuam como antes; em PDF ampliado, o dedo arrasta a página.
 

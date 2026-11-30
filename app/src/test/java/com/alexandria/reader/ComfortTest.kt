@@ -298,6 +298,50 @@ class ComfortTest {
     }
 
     @Test
+    fun continuousModeMovesTheRulerOnlyAtTheEndOfTheText() {
+        context.getSharedPreferences("reader", Context.MODE_PRIVATE).edit().putBoolean("ruler_on", true).putFloat("ruler_y", 0.4f).putBoolean("paged_mode", false).commit()
+        val file = File(context.cacheDir, "continuo.txt").apply { writeText((1..300).joinToString("\n\n") { "Parágrafo $it com algumas palavras para ocupar a linha inteira da tela." }) }
+        val controller = launch(add(file, "txt"))
+        val activity = controller.get()
+        val ruler = all(activity.window.decorView).filterIsInstance<ReadingRuler>().single()
+        val viewerField = ReaderActivity::class.java.getDeclaredField("viewer").apply { isAccessible = true }
+        val viewer = { viewerField.get(activity) as BookViewer }
+        waitUntil { viewer().loaded }
+        val list = all(activity.window.decorView).filterIsInstance<ListView>().first { it.adapter?.count ?: 0 > 10 }
+        val location = IntArray(2)
+        ruler.getLocationInWindow(location)
+        val x = location[0] + ruler.width / 3f
+        val y0 = location[1] + ruler.height * 0.6f
+        var t = SystemClock.uptimeMillis()
+        val swipe = { dy: Float ->
+            val start = t
+            val send = { action: Int, y: Float ->
+                t += 16
+                val e = MotionEvent.obtain(start, t, action, x, y, 0)
+                activity.dispatchTouchEvent(e)
+                e.recycle()
+            }
+            send(MotionEvent.ACTION_DOWN, y0)
+            for (i in 1..10) send(MotionEvent.ACTION_MOVE, y0 + dy * i / 10)
+            send(MotionEvent.ACTION_UP, y0 + dy)
+            shadowOf(android.os.Looper.getMainLooper()).idle()
+        }
+        // No meio do texto, o gesto é do livro: a régua fica.
+        swipe(-150f)
+        assertEquals(0.4f, ruler.fraction, 0.001f)
+        // No fim do texto, puxar para cima desce a régua (no sentido do texto).
+        list.setSelection(list.adapter.count - 1)
+        shadowOf(android.os.Looper.getMainLooper()).idle()
+        assertEquals(false, viewer().canScroll(1))
+        swipe(-150f)
+        assertTrue("régua desceu: ${ruler.fraction}", ruler.fraction > 0.45f)
+        // Voltando a rolar, a régua sobe primeiro e para no lugar dela.
+        swipe(400f)
+        assertEquals(0.4f, ruler.fraction, 0.003f)
+        controller.pause().stop().destroy()
+    }
+
+    @Test
     fun continuousModeZoomsWithDoubleTap() {
         val dir = File(System.getProperty("ore.hostEngines") ?: "")
         val present = File(dir, "eracomic").canExecute()

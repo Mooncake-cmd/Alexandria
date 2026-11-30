@@ -282,7 +282,13 @@ class TextViewer(host: ReaderHost, private val load: (LibraryItem) -> TextConten
 
     override val rulerSwipes get() = paged
 
-    override fun turnForRuler(direction: Int) = turnPage(direction)
+    override fun canScroll(direction: Int): Boolean? = if (paged) null else list.canScrollVertically(direction)
+
+    override fun turnForRuler(direction: Int): Boolean {
+        if (!paged) return false
+        turnPage(direction)
+        return true
+    }
 
     /** Vira a página: a próxima começa na linha seguinte à última inteira desta. */
     private fun turnPage(direction: Int) {

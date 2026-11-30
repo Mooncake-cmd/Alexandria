@@ -348,7 +348,20 @@ class EpubViewer(
 
     override val rulerSwipes get() = paged
 
-    override fun turnForRuler(direction: Int) = turnPage(direction)
+    override fun turnForRuler(direction: Int): Boolean {
+        if (paged) {
+            turnPage(direction)
+            return true
+        }
+        // Rolagem contínua: o próximo capítulo começa no alto; o anterior, no fim.
+        return when {
+            direction > 0 && chapter < pageCount() - 1 -> { openChapter(chapter + 1, 0.0); true }
+            direction < 0 && chapter > 0 -> { openChapter(chapter - 1, 1.0); true }
+            else -> false
+        }
+    }
+
+    override fun canScroll(direction: Int): Boolean? = if (paged || !chapterReady) null else web.canScrollVertically(direction)
 
     /** Rola uma tela; no fim (ou começo) do capítulo, passa para o próximo (ou o anterior, já no fim). */
     private fun turnPage(direction: Int) {
